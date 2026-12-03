@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>启程 · 产品说明与验证报告（v2.5）</title>
+<title>启程 · 产品说明与验证报告（v2.7）</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2334508c'/%3E%3Cpath d='M5 17V9m5 8V5m5 12v-6' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
 <style>
   @font-face { font-family:'Instrument Sans'; src:url('./_shared/fonts/InstrumentSans-Regular.ttf') format('truetype'); font-weight:400; font-display:swap; }
@@ -149,95 +149,107 @@
     <span>一个本地优先的求职工作台：把「岗位 JD + 个人简历」变成一份有针对性的简历、一场能练的模拟面试，以及一组真正加分的反问。数据只留在自己的浏览器里。</span>
   </h1>
   <div class="meta-line">
-    <span>版本 v2.5</span><i></i><span>形态 多文件静态站点 + PWA</span><i></i><span>部署 GitHub Pages · 无后端 · 数据不出本机</span><i></i><span class="mono">2026-10-24</span>
+    <span>版本 v2.7</span><i></i><span>形态 多文件静态站点 + PWA</span><i></i><span>部署 Netlify 主站 · GitHub Pages 镜像 · 无后端 · 数据不出本机</span><i></i><span class="mono">2026-12-04</span>
   </div>
 </header>
 
 <div class="metrics">
-  <div class="metric"><b>14<em>个</em></b><span>导航入口 + 1 个全局搜索，覆盖投递前到面试后</span></div>
-  <div class="metric"><b>15<em>个</em></b><span>按功能拆分的脚本分片，顺序加载</span></div>
-  <div class="metric"><b>65<em>项</em></b><span>验证用例：53 项基线 + 12 项本轮实测</span></div>
+  <div class="metric"><b>14<em>个</em></b><span>侧栏入口 + 1 个全局搜索；路由共 16 条</span></div>
+  <div class="metric"><b>16<em>个</em></b><span>按功能拆分的脚本分片，顺序加载（455,575 B）</span></div>
+  <div class="metric"><b>77<em>项</em></b><span>验证用例：53 项基线 + 12 项 v2.5 + 12 项 v2.7</span></div>
   <div class="metric"><b>0<em>条</em></b><span>控制台 error / warning，0 个 4xx·5xx</span></div>
 </div>
 
 <main>
 
 <section>
-  <h2>一、v2.5 这一版改了什么</h2>
-  <p class="lead">v1.4 是一份 397 KB 的单文件网页；v2.5 把它整理成可维护的静态站点，并上线到 GitHub Pages。产品能力没有推倒重来，变的是代码组织、可访问性与分发方式。</p>
+  <h2>一、v2.7 这一版改了什么</h2>
+  <p class="lead">v2.5 解决的是「能不能稳定跑起来、能不能离线打开」；v2.7 补的是公开部署之后必须交代的事：隐私说明、安全响应头、平板与触控的手感，以及失败时用户能不能看见。主链路没有改，改的是边界与可信度。</p>
   <div class="table-wrap">
     <table>
-      <thead><tr><th style="width:16%">维度</th><th style="width:34%">v1.4</th><th>v2.5</th></tr></thead>
+      <thead><tr><th style="width:16%">维度</th><th style="width:34%">v2.5</th><th>v2.7</th></tr></thead>
       <tbody>
-        <tr><td><strong>代码组织</strong></td><td>一个 <code>app.js</code>，397,341 B</td><td>按功能拆成 <strong>15 个分片</strong>，合计 394,716 B（比原单块少 2,625 B）；<code>index.html</code> 只留骨架与 15 个 <code>defer</code> 引用</td></tr>
-        <tr><td><strong>主题</strong></td><td>浅色 + 深色两套，靠 <code>data-theme</code> 切换</td><td>只保留浅色；<code>data-theme</code> / <code>applyTheme</code> / <code>prefers-color-scheme</code> 全站 0 处残留</td></tr>
-        <tr><td><strong>图标与离线</strong></td><td>内联 data URI 图标，无离线能力</td><td>SVG + 192/512 PNG 图标、<code>manifest.webmanifest</code>、Service Worker（23 项预缓存），断网仍可打开</td></tr>
-        <tr><td><strong>无障碍</strong></td><td>搜索按钮用 <code>aria-label</code>；弹窗焦点不回收</td><td>可访问名直接取可见文本、<code>aria-current</code> 标注当前页、设置项 <code>for/id</code> 关联、弹窗焦点环 + Esc 关闭 + 焦点归还</td></tr>
-        <tr><td><strong>分发</strong></td><td>单文件下载或本地打开</td><td>仓库根即 Pages 站点根，地址不变：<span class="mono">https://jixu789.github.io/jobseeker-workbench/</span></td></tr>
+        <tr><td><strong>路由</strong></td><td>15 条</td><td><strong>16 条</strong>：新增 <code>#/privacy</code> 隐私说明页；<code>#/insight</code> 洞察页保留，只从命令面板进入</td></tr>
+        <tr><td><strong>代码组织</strong></td><td>15 个分片，394,716 B</td><td><strong>16 个分片，455,575 B</strong>；增量来自 v2.6 的定制闭环（<code>15-tailor.js</code> 50,102 B）与本轮改动</td></tr>
+        <tr><td><strong>部署</strong></td><td>GitHub Pages 单点</td><td>Netlify 主站 + GitHub Pages 镜像，同一份文件、两个地址都能打开</td></tr>
+        <tr><td><strong>响应头</strong></td><td>无自定义头</td><td><strong>6 项安全头</strong>（CSP / X-Frame-Options / nosniff / Referrer-Policy / Permissions-Policy / HSTS）+ 入口页与 SW 不缓存</td></tr>
+        <tr><td><strong>隐私说明</strong></td><td>帮助中心里的一段文字</td><td>独立页面：数据存在哪、什么情况下会联网、Key 怎么存、怎么彻底删除，共 6 张卡</td></tr>
+        <tr><td><strong>平板</strong></td><td>901–1180px 仍用 278px 侧栏，正文被挤</td><td>该区间侧栏收窄到 <strong>214px</strong>，字号与内边距同步收紧</td></tr>
+        <tr><td><strong>触控</strong></td><td>按钮与芯片普遍 32px</td><td><code>(hover:none) and (pointer:coarse)</code> 下主要点击目标提到 <strong>44px</strong></td></tr>
+        <tr><td><strong>雷达失败</strong></td><td>状态行停在旧文案，没有下一步</td><td>写明失败原因、保留上次结果，并在状态行内给<strong>重试</strong>按钮</td></tr>
+        <tr><td><strong>本机存储</strong></td><td>写失败只抛异常</td><td>启动申请<strong>持久化</strong>；配额写满时明说「这次改动没有存进去」并引导导出</td></tr>
+        <tr><td><strong>PWA 缓存</strong></td><td><code>qicheng-shell-v4</code></td><td><code>qicheng-shell-v9</code>，预缓存 24 项</td></tr>
       </tbody>
     </table>
   </div>
   <div class="callout blue">
-    <b>这次提交：</b>提交 <span class="mono">af37b89</span>，24 个文件，<span class="mono">+7,992 / −5,815</span>，由 <span class="mono">25ef1a5</span> 推送而来。拆分前的单块脚本在本地留了一份 <span class="mono">assets/js/_legacy/app.js.bak</span> 作对照，<strong>不参与加载、不入库</strong>。本报告的验证章节也按同一原则标注：1–53 为 v1.4 基线，54–65 为本轮实测。
+    <b>这次提交：</b><span class="mono">fb716e7</span>，14 个文件，<span class="mono">+415 / −62</span>，推送后 Pages 构建 24 秒完成；Netlify 主站用 CLI 发布同一份文件。<br>
+    <b>口径说明：</b>上表只列可对照的差异。「分数变化」不写作「提升」——拆句与解析口径调整都会让分数变动，本版没有动评分权重。
   </div>
 </section>
 
 <section>
   <h2>二、结构与部署</h2>
-  <p>仓库根就是站点根。<code>index.html</code> 不再内联任何业务代码，只保留页面骨架、样式表和 15 个按文档顺序执行的 <code>defer</code> 脚本——<code>defer</code> 脚本在 DOM 解析完成后按出现顺序执行，因此与原来的单块脚本等价，15 条路由的渲染节点数逐项一致。</p>
+  <p>仓库根就是站点根。<code>index.html</code> 不内联任何业务代码，只保留页面骨架、样式表和 16 个按文档顺序执行的 <code>defer</code> 脚本——<code>defer</code> 脚本在 DOM 解析完成后按出现顺序执行，因此与单块脚本等价。GitHub Pages 由 <code>git push</code> 触发构建，Netlify 用 CLI 手动发布同一份文件；两边的文件内容按 SHA-256 逐项对过。</p>
 
   <pre class="tree">jobseeker-workbench/
-├── <b>index.html</b>                    3,466 B   骨架 + 15 个 defer 引用
-├── <b>report.html</b>                            本报告
-├── manifest.webmanifest          1,092 B
-├── sw.js                         2,710 B   qicheng-shell-v4 · 23 项预缓存
+├── <b>index.html</b>                  3,769 B   骨架 + 16 个 defer 引用
+├── <b>report.html</b>                          本报告
+├── manifest.webmanifest          1,079 B
+├── sw.js                         2,746 B   qicheng-shell-v9 · 24 项预缓存
+├── _headers                      1,641 B   Netlify 安全响应头
+├── netlify.toml                    301 B   发布目录声明（[headers] 不生效，见下）
 ├── .nojekyll
 ├── assets/
-│   ├── css/app.css              89,480 B   晨光橙 × 墨蓝，仅浅色
+│   ├── css/app.css              92,146 B   晨光橙 × 墨蓝，仅浅色
 │   ├── js/parts/
-│   │   ├── 01-core.js           76,248 B   路由 / 档案 / 侧栏 / 图标
+│   │   ├── 01-core.js           78,815 B   路由 / 档案 / 侧栏 / 图标 / 存储状态
 │   │   ├── 02-data.js            3,544 B   数据层 / toast / 弹窗
-│   │   ├── 03-search.js         38,620 B   全局搜索 / JD 解析 / 匹配引擎
+│   │   ├── 03-search.js         42,851 B   全局搜索 / JD 解析 / 匹配引擎
 │   │   ├── 04-ui.js              5,478 B
-│   │   ├── 05-jobs.js           63,969 B   岗位库 / 雷达 / 补 JD / 投递
+│   │   ├── 05-jobs.js           64,835 B   岗位库 / 雷达 / 补 JD / 投递
 │   │   ├── 06-resume.js         45,276 B   简历库 / 表单 / 阅览
 │   │   ├── 07-import.js         12,628 B   Word / PDF / 图片导入
-│   │   ├── 08-match.js          10,843 B   匹配分析 / ATS / 改写
+│   │   ├── 08-match.js           7,985 B   匹配分析 / ATS / 改写
 │   │   ├── 09-ai.js             17,345 B   8 类提示词与 API 调用
 │   │   ├── 10-settings.js       13,479 B   设置 / 备份导入导出
-│   │   ├── 11-keyvault.js       46,524 B   API Key 保险箱
+│   │   ├── 11-keyvault.js       47,809 B   API Key 保险箱 / 数据体检
 │   │   ├── 12-interview.js      23,820 B   模拟面试
 │   │   ├── 13-reverse.js         8,788 B   反问助手
-│   │   ├── 14-board.js          26,054 B   看板 / 日历 / 周报 / 待办 / 笔记 / 帮助
-│   │   └── 15-boot.js            2,100 B   启动与首次运行
+│   │   ├── 14-board.js          30,225 B   看板 / 日历 / 周报 / 待办 / 笔记 / 帮助 / 隐私页
+│   │   ├── 15-tailor.js         50,102 B   简历定制：五态报告 / 逐条优化 / 版本
+│   │   └── 16-boot.js            2,595 B   启动、数据迁移与首次运行
 │   ├── icons/   qicheng.svg · qicheng-192.png · qicheng-512.png
 │   └── img/     greet-banner.jpg  174,943 B
 ├── assets/charts.js                        本报告图表
 └── _shared/                                字体 · echarts · mermaid</pre>
-  <p>合计 15 个分片 <strong>394,716 B</strong>；与拆分前的 397,341 B 相比少 2,625 B，差额来自拆分处重复的注释头与小段工具函数归并，没有删除任何功能。</p>
+  <p>合计 16 个分片 <strong>455,575 B</strong>。比 v2.5 的 394,716 B 多出 60,859 B，主要来自新增的 <code>15-tailor.js</code>（50,102 B，v2.6 的定制闭环）与 <code>16-boot.js</code>（启动与迁移，2,595 B）；其余分片随功能迭代增长，v2.5 的「拆分后比单块少 2,625 B」只对当时那 15 个分片成立，不能沿用。</p>
 
   <figure class="chart-figure">
-    <figcaption>图 1　从源目录到可离线打开 <em>一次提交完成的发布链路</em></figcaption>
+    <figcaption>图 1　从源目录到两个线上地址 <em>同一份文件的两条发布路径</em></figcaption>
     <div class="mermaid-wrap">
       <pre class="mermaid">
 flowchart LR
-  S["源目录 qicheng/"] --> P["15 个脚本分片<br/>394,716 B"]
-  P --> C["git commit af37b89<br/>24 个文件"]
-  C --> G["GitHub Pages<br/>仓库根 = 站点根"]
-  G --> I["index.html 3,466 B<br/>15 个 defer"]
-  I --> W["Service Worker<br/>qicheng-shell-v4 · 23 项"]
+  S["源目录 qicheng/"] --> P["16 个脚本分片<br/>455,575 B"]
+  P --> C["git commit fb716e7<br/>14 个文件"]
+  P --> N["netlify deploy --dir<br/>手动发布"]
+  C --> G["GitHub Pages<br/>镜像"]
+  N --> H["_headers<br/>6 项安全头"]
+  G --> I["index.html 3,769 B<br/>16 个 defer"]
+  H --> I
+  I --> W["Service Worker<br/>qicheng-shell-v9 · 24 项"]
   W --> O["断网仍可打开<br/>数据留在本机"]
       </pre>
     </div>
-    <div class="desc">首次访问后资源进入浏览器缓存；之后即使断网，导航与页面仍可打开，改动在联网后按「网络优先」自动更新。</div>
+    <div class="desc">首次访问后资源进入浏览器缓存；之后即使断网，导航与页面仍可打开，改动在联网后按「网络优先」自动更新。两条路径产出的文件逐字节相同，差别只在响应头：安全头由 Netlify 的 <code>_headers</code> 生效，Pages 会忽略该文件。</div>
   </figure>
 
   <div class="table-wrap">
     <table>
       <thead><tr><th style="width:20%">项目</th><th style="width:26%">取值</th><th>说明</th></tr></thead>
       <tbody>
-        <tr><td><strong>缓存名</strong></td><td><span class="mono">qicheng-shell-v4</span></td><td>发版时改版本号即可整体替换，<code>activate</code> 阶段删除其余旧缓存</td></tr>
-        <tr><td><strong>预缓存</strong></td><td>23 项</td><td>首页、样式、15 个分片、manifest、3 个图标、首页横幅</td></tr>
+        <tr><td><strong>缓存名</strong></td><td><span class="mono">qicheng-shell-v9</span></td><td>发版时改版本号即可整体替换，<code>activate</code> 阶段删除其余旧缓存</td></tr>
+        <tr><td><strong>预缓存</strong></td><td>24 项</td><td>站点根与 <code>index.html</code>、样式、16 个分片、manifest、3 个图标、首页横幅</td></tr>
         <tr><td><strong>代码类</strong></td><td>网络优先</td><td>导航请求与 <code>html / css / js / webmanifest</code> 先取网络，成功即回写缓存；失败回退缓存</td></tr>
         <tr><td><strong>图片 / 图标</strong></td><td>缓存优先</td><td>命中直接用，未命中再取网络并回写</td></tr>
         <tr><td><strong>注册条件</strong></td><td>仅 <code>http(s)</code></td><td>本地用 <code>file://</code> 直接打开时不注册，避免无意义的失败请求</td></tr>
@@ -246,7 +258,8 @@ flowchart LR
   </div>
   <div class="callout">
     <b>为什么代码走「网络优先」：</b>这是一份还在内测的站点，改动要立刻可见比离线秒开更重要。图片与图标则相反——它们不会随版本变，交给缓存优先更划算。<br>
-    <b>Pages 有 10 分钟边缘缓存：</b>推送后短时间内仍可能拿到旧文件（响应头 <code>Cache-Control: max-age=600</code>）。本轮复验就是靠这一点定位的：首页先返回 370,642 B 的旧内容，加时间戳查询串重取后变为 3,466 B、<code>ETag "6adccd74-d8a"</code>。
+    <b>手动发布的坑：</b><code>netlify deploy --dir</code> <strong>不会上传 <code>netlify.toml</code></strong>，写在里面的 <code>[headers]</code> 不生效（实测线上 <code>GET /netlify.toml</code> 返回 404，六项安全头全缺）。所以安全头必须放在发布目录根的 <code>_headers</code> 里，改完重新发布即可。<br>
+    <b>两条线路的缓存不同：</b>Netlify 对 <code>/index.html</code> 与 <code>/sw.js</code> 按 <code>_headers</code> 返回 <code>no-cache</code>；GitHub Pages 固定 <code>Cache-Control: max-age=600</code>，推送后十分钟内仍可能拿到旧文件，复验要加时间戳查询串。
   </div>
 </section>
 
@@ -299,7 +312,7 @@ flowchart LR
 
 <section>
   <h2>五、十四个入口，四类工作台</h2>
-  <p>侧栏按「求职主线 / 面试演练 / 复盘沉淀 / 偏好」分组：7 + 2 + 3 + 2 = <strong>14 个入口</strong>。第 15 个可聚焦元素是侧栏顶部的搜索按钮（<span class="mono">Ctrl / ⌘ + K</span>），它只唤出命令面板，不占一行路由。</p>
+  <p>侧栏按「求职主线 / 面试演练 / 复盘沉淀 / 偏好」分组：7 + 2 + 3 + 2 = <strong>14 个入口</strong>。第 15 个可聚焦元素是侧栏顶部的搜索按钮（<span class="mono">Ctrl / ⌘ + K</span>），它只唤出命令面板，不占一行路由。路由表本身有 <strong>16 条</strong>，多出的两条不进侧栏——见下表后的说明。</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th style="width:14%">分组</th><th style="width:14%">入口</th><th style="width:20%">它回答的问题</th><th>关键能力</th></tr></thead>
@@ -322,6 +335,9 @@ flowchart LR
     </table>
   </div>
   <div class="callout blue">
+    <b>两个不进侧栏的路由：</b><code>#/privacy</code> 隐私说明页从「帮助中心 → 数据与隐私 → 完整隐私说明」进入，也能直接用地址打开；<code>#/insight</code> 洞察页从命令面板进入。侧栏保持 14 项，不因为加页面而变长。
+  </div>
+  <div class="callout blue">
     <b>录入不用再手打：</b>岗位库的「JD 原文」和简历库的「整份简历」两个输入框都带上传按钮，也支持把文件直接拖进去（单个文件 ≤ 8MB）。<br>
     · <strong>Word</strong>：.docx 在本地解析，中文段落和换行完整保留；旧版 .doc 浏览器读不了，会提示另存为 .docx 或 PDF。<br>
     · <strong>PDF</strong>：解析文字层，适合导出型简历；扫描件或嵌入字体识别不全时会明确提示，改用截图识别即可。<br>
@@ -335,7 +351,7 @@ flowchart LR
     <table>
       <thead><tr><th style="width:16%">环节</th><th>口径</th></tr></thead>
       <tbody>
-        <tr><td><strong>数据来源</strong></td><td>只读公开的校招公告聚合 JSON（GitHub 托管、jsDelivr CDN 分发），当前版本 8,783 条公告，映射后 4,739 条进入雷达。没有做「直连 BOSS / 智联 / 企业官网」——这些站点不返回跨域许可，网页直读会被浏览器拦截，硬做只能得到一堆失败请求。</td></tr>
+        <tr><td><strong>数据来源</strong></td><td>只读公开的校招公告聚合 JSON（GitHub 托管、jsDelivr CDN 分发）。源每月更新，进入雷达的条数随之变化：v2.5 记录 4,739 条，本版实测 <strong>5,626 条</strong>。没有做「直连 BOSS / 智联 / 企业官网」——这些站点不返回跨域许可，网页直读会被浏览器拦截，硬做只能得到一堆失败请求。</td></tr>
         <tr><td><strong>方向判定</strong></td><td>公告标题常写成「硬件、算法、测试」这类聚合类别，先按顿号 / 逗号 / 斜杠切段，只留含技术词的段，再按 <span class="mono">物联网 → 嵌入式 → 自动化 → 电子信息 → 计算机IT → 材料与化工</span> 的顺序匹配（顺序固定，避免「嵌入式软件」被算成计算机 IT）；行业字段写明材料 / 化工、且标题里也有材料 / 化工词时优先归「材料与化工」（避免「半导体材料」被电子信息、「化工自动化」被自动化抢走）；标题判不出时用行业字段兜底，但要求标题里已经有技术词，所以「运营」「管培生」不会混进来，教师 / 教研岗也会被排除。</td></tr>
         <tr><td><strong>企业类型</strong></td><td>公开源不标注企业性质，按公司名估算：中国 / 国家 / 电网 / 中电 / 航天等前缀 → 央企国企；品牌表（腾讯、字节、华为、海康、比亚迪…）→ 大厂；研究院 / 研究所 → 央企国企；「集团 / 控股 / 股份」→ 私企；「有限公司 / 厂」→ 小公司。界面上明确写着「按公司名估算」，用于粗筛而不是审计。</td></tr>
         <tr><td><strong>加入岗位库</strong></td><td>单条「加入」，或「全选本页」后批量加入；按「岗位名称 + 公司」去重，已在库的条目显示「已在库」而不是重复写入；记录结构与手动新建的岗位一致，来源记为「岗位雷达 · 公告」。</td></tr>
@@ -345,7 +361,7 @@ flowchart LR
   </div>
   <div class="callout">
     <b>公告类条目没有逐条 JD：</b>抓来的是校招公告，标题往往是招聘方向而不是具体职位，也没有正文要求。所以公告加入后会直接进入「补 JD」向导：能直连抓到的自动填好，抓不到的点「打开原文」粘贴正文，两栏立刻拆好，核对后保存即可用于匹配分析——不做这一步，匹配分只会反映职位名称的重合。<br>
-    <b>断网或抓取失败时：</b>面板回落到 10 条内置示例（标题带「示例」，筛选与导入照样能演示），状态行写明失败原因，可再点一次重试；已有数据时刷新失败不会清空上一次结果。
+    <b>断网或抓取失败时：</b>面板回落到 10 条内置示例（标题带「示例」，筛选与导入照样能演示），状态行写明失败原因；已有数据时刷新失败<strong>不会清空上一次结果</strong>，并在状态行右侧给出「重试」按钮，点一下重新抓取，失败信息在成功后自动清空。
   </div>
 
   <h3>岗位雷达：卡片式列表 + 点击看详情</h3>
@@ -418,9 +434,9 @@ flowchart LR
   </div>
 
   <figure class="chart-figure">
-    <figcaption>图 3　示例岗位（高级数据分析师）的 89 分拆解 <em>技能覆盖 84% → 58.8 分，经验与量化均满分</em></figcaption>
+    <figcaption>图 3　示例岗位（高级数据分析师）的 92 分拆解 <em>技能覆盖 88.5% → 62.0 分，经验与量化均满分</em></figcaption>
     <div id="chart-match" style="width:100%;min-height:320px"></div>
-    <div class="desc">三段满分合计 100。示例中唯一明显的失分在技能覆盖：JD 要求的两项工具在简历里没有对应证据，这正好是改写建议要处理的部分。</div>
+    <div class="desc">三段满分合计 100。示例 JD 拆出 7 条硬性 + 3 条加分共 10 条要求，其中 9 条满分命中、1 条（业务理解力与跨部门沟通）只算部分命中，因此覆盖率停在 88.5%。这些数字取自应用内置示例的最新一次计算，可点开「匹配分析」逐条复算。</div>
   </figure>
 
   <h3>ATS 六项体检</h3>
@@ -557,7 +573,7 @@ flowchart LR
 
 <section>
   <h2>十、验证记录</h2>
-  <p>验证分三层：<strong>本地浏览器</strong>走主路径并逐步读控制台；<strong>代码层</strong>做拆分前后逐路由比对；<strong>线上层</strong>在 GitHub Pages 上复验资源与缓存切换。下表中 <strong>1–53 是 v1.4 基线</strong>，其结论沿用当时的实测记录，本轮未逐条重跑；<strong>54–65 是本轮（v2.5）实测</strong>，可直接对照当前提交。</p>
+  <p>验证分三层：<strong>本地浏览器</strong>走主路径并逐步读控制台；<strong>代码层</strong>做分片语法检查与逐路由比对；<strong>线上层</strong>在 Netlify 与 GitHub Pages 上复验资源、响应头与缓存切换。下表中 <strong>1–53 是 v1.4 基线</strong>，其结论沿用当时的实测记录，未逐条重跑；<strong>54–65 是 v2.5 实测</strong>；<strong>66–77 是 v2.7 实测</strong>，可直接对照当前提交 <span class="mono">fb716e7</span>。历史条目里的条数（如雷达 4,739 条）保留当时的口径，不按今天的数据改写。</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th style="width:6%">#</th><th style="width:28%">验证项</th><th style="width:12%">结果</th><th>证据</th></tr></thead>
@@ -627,6 +643,18 @@ flowchart LR
         <tr><td>63</td><td>移动端横向溢出</td><td><span class="tag ok">PASS</span></td><td>390px 视口下 <code>scrollWidth − clientWidth = −15</code>，无横向滚动条</td></tr>
         <tr><td>64</td><td>Pages 边缘缓存切换</td><td><span class="tag ok">PASS</span></td><td>推送后首次请求仍是旧内容 370,642 B；加时间戳查询串重取后为 3,466 B、<code>ETag "6adccd74-d8a"</code>，确认已切到 v2.5</td></tr>
         <tr><td>65</td><td>二进制资源上传</td><td><span class="tag ok">PASS</span></td><td>3 个 PNG 与 1 张 JPG 通过 git 对象上传（不是把字符串塞进 API），线上均 200 且 <code>Content-Type</code> 正确</td></tr>
+        <tr><td>66</td><td>16 条路由 × 三档视口</td><td><span class="tag ok">PASS</span></td><td>390×844（触控）/ 820×1180 / 1024×768 逐条遍历 16 条路由，<code>scrollWidth − clientWidth ≤ 0</code>，无横向滚动条</td></tr>
+        <tr><td>67</td><td>平板布局（901–1180px）</td><td><span class="tag ok">PASS</span></td><td>1024×768 下侧栏 <code>214px</code>、主区左边界 <code>214px</code>；此前固定 278px 会把正文压到 700px 以下</td></tr>
+        <tr><td>68</td><td>触控点击目标</td><td><span class="tag ok">PASS</span></td><td>390×844 触控模拟下 <code>matchMedia('(hover:none) and (pointer:coarse)')</code> 命中；<code>.iconbtn</code> 44×44、<code>.btn.sm</code> 高 44、<code>.chip.click</code> 高 44、<code>.navi</code> 高 46</td></tr>
+        <tr><td>69</td><td>隐私说明页</td><td><span class="tag ok">PASS</span></td><td><code>#/privacy</code> 渲染 6 张卡片（数据存在哪 / 不会发生的事 / 什么情况下会联网 / Key 怎么存 / 备份与共用设备 / 怎么彻底删除）+ 返回按钮；帮助中心「完整隐私说明」可进可回</td></tr>
+        <tr><td>70</td><td>线上安全响应头</td><td><span class="tag ok">PASS</span></td><td><code>curl -sI</code> 六项齐全：CSP、<code>X-Frame-Options: DENY</code>、<code>nosniff</code>、<code>strict-origin-when-cross-origin</code>、<code>Permissions-Policy</code> 全禁、HSTS 一年；<code>/index.html</code> 与 <code>/sw.js</code> 为 <code>no-cache</code></td></tr>
+        <tr><td>71</td><td>CSP 与平台注入脚本</td><td><span class="tag ok">PASS</span></td><td>Netlify 免费版在 <code>iframe.srcdoc</code> 注入徽标引导脚本，srcdoc 继承本页 CSP；对 srcdoc 内脚本现算 SHA-256 后精确加入 <code>script-src</code>，重载后徽标正常渲染、控制台 0 条，全程未放开 <code>'unsafe-inline'</code></td></tr>
+        <tr><td>72</td><td>岗位雷达失败可见可恢复</td><td><span class="tag ok">PASS</span></td><td>在线 5,626 条；把源换成无效地址后状态行为「刷新失败：Failed to fetch · 仍显示上一次抓到的 5,626 条，可在右侧按钮再试一次」并出现重试按钮，点击后恢复 5,626 条、错误信息清空</td></tr>
+        <tr><td>73</td><td>本机存储持久化与写失败</td><td><span class="tag ok">PASS</span></td><td>启动后 <code>storageState={persisted:true, asked:true, failed:false}</code>；把 <code>setItem</code> 换成抛 <code>QuotaExceededError</code> 后 <code>save()</code> 返回 false、toast 明说「本机存储已满，这次改动没有存进去」，恢复原型后自动清零</td></tr>
+        <tr><td>74</td><td>线上资源与控制台</td><td><span class="tag ok">PASS</span></td><td>22 个请求全部 200（含 manifest、图标与 <code>/.netlify/scripts/hud</code>）；console 0 error / 0 warn</td></tr>
+        <tr><td>75</td><td>Service Worker 生效</td><td><span class="tag ok">PASS</span></td><td><code>scope=https://qicheng-workbench.netlify.app/</code>、<code>active=true</code>；<code>caches.keys()</code> 只有 <code>qicheng-shell-v9</code>，旧版本缓存在 activate 阶段已删</td></tr>
+        <tr><td>76</td><td>主站与旧域名</td><td><span class="tag ok">PASS</span></td><td>新域名 <code>/</code> 返回 200；改名前的 <code>qicheng-career-939.netlify.app</code> 已 404，对外只发新地址</td></tr>
+        <tr><td>77</td><td>仓库与 Pages 一致性</td><td><span class="tag ok">PASS</span></td><td>远端 <code>main</code> = <code>fb716e7</code>；Pages 构建 <code>status=built</code>（24 秒）；<code>index.html / sw.js / app.css / 01-core.js / 14-board.js</code> 与本地 SHA-256 逐一相等</td></tr>
       </tbody>
     </table>
   </div>
@@ -636,7 +664,7 @@ flowchart LR
 </section>
 
 <section>
-  <h2>十一、分享给好友，与五道隐私边界</h2>
+  <h2>十一、分享给好友，与六道隐私边界</h2>
   <p class="lead">这份工作台没有账号、没有服务器，分享方式也因此很朴素：<strong>把链接发出去，每个人在自己的浏览器里各存一份</strong>。数据隔离由浏览器本身完成，不靠后台权限校验——因为根本不存在能读到别人数据的后台。</p>
 
   <h3>1. 好友打开看到的是什么</h3>
@@ -652,7 +680,7 @@ flowchart LR
   </div>
   <p>反过来说，<strong>你也看不到对方的</strong>：内容存在对方设备的浏览器里，既不上传也没有互相读取的通道。</p>
 
-  <h3>2. 五道边界，以及它们各自防的是什么</h3>
+  <h3>2. 六道边界，以及它们各自防的是什么</h3>
   <div class="table-wrap">
     <table>
       <thead><tr><th style="width:20%">边界</th><th style="width:26%">防的问题</th><th>落地方式</th></tr></thead>
@@ -662,6 +690,7 @@ flowchart LR
         <tr><td><strong>API Key 随文件外流</strong></td><td>把备份发给别人，密钥跟着走</td><td>导出前深拷贝并删除 <code>settings.apiKey</code> 与 <code>settings.apiKeyVault</code>，明文与加密备份都不含 Key、也不含保险箱密文</td></tr>
         <tr><td><strong>本机 Key 明文可读</strong></td><td>拿到这台设备的人打开开发者工具就能读到 Key</td><td>Key 保险箱：PBKDF2-SHA256 150,000 次派生 + AES-256-GCM，本地只存密文，明文即时删除</td></tr>
         <tr><td><strong>备份文件被翻看</strong></td><td>简历含手机号、邮箱、原公司，明文文件谁拿到都能读</td><td>加密备份：PBKDF2-SHA256 150,000 次派生 + AES-256-GCM，密码不落盘</td></tr>
+        <tr><td><strong>平台往页面里塞脚本</strong></td><td>托管平台或 CDN 在页面里插入脚本，读走本机草稿与 Key</td><td><code>_headers</code> 的 CSP 把 <code>script-src</code> 限为本站脚本 + 一个经核对的 sha256；其余内联与外部脚本一律拦截</td></tr>
       </tbody>
     </table>
   </div>
@@ -676,13 +705,14 @@ flowchart LR
   <p>微信内置浏览器能正常打开，但它有两条不太友好的规则：一是清理微信缓存会把内置浏览器的本地数据一起清掉；二是转发链接后地址容易被二次包装。所以页面检测到 <code>MicroMessenger</code> 时会在底部提示「右上角 → 在浏览器打开」，并说明缓存清理的风险。这一步<strong>只能引导，不能强制跳转</strong>——微信不允许网页自行唤起外部浏览器。</p>
   <p>相应地，界面在 900px 以下切换为移动布局：侧栏收成抽屉、顶栏常驻、栅格折叠为单列，456px 宽度下实测无横向溢出。</p>
 
-  <h3>5. 网络请求只有三类</h3>
+  <h3>5. 网络请求只有四类</h3>
   <ul>
     <li>你自己填的 AI 接口（不填就完全不发）。</li>
     <li>岗位雷达向 jsDelivr 拉取公开岗位公告数据（只读取，不提交任何个人信息）。</li>
-    <li>站点自身的静态资源（首次加载与 Service Worker 更新时），发往 GitHub Pages，不发往任何第三方。</li>
+    <li>站点自身的静态资源（首次加载与 Service Worker 更新时），发往你打开的那个地址——Netlify 主站或 GitHub Pages 镜像。</li>
+    <li><strong>仅 Netlify 主站</strong>：免费版会注入一枚「Built with Netlify」徽标，请求同源的 <code>/.netlify/scripts/hud</code> 并在 <code>iframe</code> 内渲染。GitHub Pages 镜像没有这一项，它也读不到你的本地数据。</li>
   </ul>
-  <p>没有统计、没有广告、没有第三方脚本，也没有任何形式的使用行为上报。</p>
+  <p>没有统计、没有广告、没有第三方分析脚本，也没有任何形式的使用行为上报。第 4 类请求只有域名、不携带页面内的任何内容；完整说明写在 <code>#/privacy</code>，帮助中心可直达。</p>
 </section>
 
 <section>
@@ -690,6 +720,7 @@ flowchart LR
   <h3>1. 数据只在这台设备的这个浏览器里</h3>
   <p>所有岗位、简历、面试记录都保存在浏览器的本地存储中，没有云端、没有账号、没有同步。<strong>换电脑、换浏览器、清除浏览记录，之前填的内容就没了。</strong>设置页提供「导出备份」，重要内容建议定期导出；同一设备多人使用时用「本机档案」分开。</p>
   <p>「安装为应用」（PWA）只是把入口放到桌面或开始菜单，<strong>存储位置不变</strong>；清除浏览器站点数据同样会删除这些内容，安装与否都一样。</p>
+  <p>浏览器在磁盘紧张时会回收站点数据。页面启动时会申请<strong>持久化存储</strong>；申请被拒绝、或某次写入因配额失败，都会明确提示并引导你去导出备份，不会出现「以为存上了其实没存」。但要注意：<strong>持久化只是「更不容易被清」，不等于备份</strong>——换设备、清站点数据、换浏览器照样会丢。</p>
   <h3>2. API Key 也只在你本地</h3>
   <p>Key 同样只存在本地浏览器，请求从你的浏览器直接发往你填写的服务地址，不经过任何中间服务器；备份文件里不含 Key。设置了保险箱时，落盘的是密文而不是 Key 本身，刷新后需要重新输入口令解锁。公用电脑上不建议保存，用完可在设置页清空。</p>
   <h3>3. 它是练习工具，不是录取预测</h3>
@@ -708,9 +739,9 @@ flowchart LR
 </main>
 
 <footer>
-  <b>启程 v2.5</b> · 多文件静态站点（15 个脚本分片 + PWA），数据只在本机浏览器。<br>
-  在线地址：<span class="mono">https://jixu789.github.io/jobseeker-workbench/</span><br>
-  交付物：<span class="mono">index.html</span> + <span class="mono">assets/css/app.css</span> + <span class="mono">assets/js/parts/*.js</span> + <span class="mono">manifest.webmanifest</span> + <span class="mono">sw.js</span> · 本报告：<span class="mono">report.html</span>
+  <b>启程 v2.7</b> · 多文件静态站点（16 个脚本分片 + PWA），数据只在本机浏览器。<br>
+  主站：<span class="mono">https://qicheng-workbench.netlify.app/</span> · 镜像：<span class="mono">https://jixu789.github.io/jobseeker-workbench/</span><br>
+  交付物：<span class="mono">index.html</span> + <span class="mono">assets/css/app.css</span> + <span class="mono">assets/js/parts/*.js</span> + <span class="mono">manifest.webmanifest</span> + <span class="mono">sw.js</span> + <span class="mono">_headers</span> · 本报告：<span class="mono">report.html</span>
 </footer>
 
 </article>

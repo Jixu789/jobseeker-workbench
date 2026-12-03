@@ -42,12 +42,12 @@
             show: true, position: 'inside', color: '#fff', fontSize: 11, fontWeight: 700,
             formatter: function (p) { return p.value; }
           },
-          data: [58.8, 15, 15]
+          data: [61.98, 15, 15]
         },
         {
           name: '未得分', type: 'bar', stack: 'total', barWidth: 22,
           itemStyle: { color: 'rgba(52,80,140,0.12)' },
-          data: [11.2, 0, 0]
+          data: [8.02, 0, 0]
         }
       ]
     });

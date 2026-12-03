@@ -356,7 +356,8 @@ function renderHelp(){
         <div class="help-card"><h3>${icon("alert",16)} 数据与隐私</h3>
           <p>不用注册，没有服务器，内容只留在本机浏览器。清缓存、换设备、换浏览器都会丢。</p>
           <p>多人共用一台设备，请在「设置 → 本机档案」各建一份；不同档案之间数据互不可见。</p>
-          <p>API Key 只存在本机。建议在「设置 → API 配置」设一个口令加密保存：密文用 AES-256-GCM 存本机、口令不落盘，刷新页面后需解锁才能调用接口。</p></div>
+          <p>API Key 只存在本机。建议在「设置 → API 配置」设一个口令加密保存：密文用 AES-256-GCM 存本机、口令不落盘，刷新页面后需解锁才能调用接口。</p>
+          <button class="btn line sm mt8" id="help-privacy" type="button">完整隐私说明</button></div>
         <div class="help-card"><h3>${icon("file",16)} 导入与回填</h3>
           <p>岗位弹窗和简历弹窗都支持上传 / 拖入 TXT、Markdown、DOCX、PDF（含文字层）。</p>
           <p>识别后先追加到文本框，点「回填到上方各栏」才会填表；只填空栏，不覆盖已写内容。旧版 .doc 请先另存为 .docx 或 PDF。</p></div>
@@ -377,6 +378,45 @@ function wireHelp(){
     btn.onclick=()=>btn.closest(".faq-item").classList.toggle("open");
   });
   const tour=$("#help-tour"); if(tour) tour.onclick=()=>startOnboarding();
+  const pv=$("#help-privacy"); if(pv) pv.onclick=()=>go("privacy");
+}
+/* ---------- 隐私说明页（#/privacy，帮助中心可进） ---------- */
+function renderPrivacy(){
+  const sec=(ic,t,body)=>`<div class="help-card"><h3>${icon(ic,16)} ${esc(t)}</h3>${body}</div>`;
+  $("#screen").innerHTML = headHTML("隐私说明","不设服务器、不收集账号：数据只留在当前设备的浏览器里",
+      `<button class="btn sm" id="privacy-back">${icon("chevron",14)} 返回帮助中心</button>`)
+    + `<div class="panel-lg mt12">
+        <div class="lead">生效日期：2026-12-04 · 适用于通过浏览器打开的本站全部页面</div>
+        <p class="lead mt8">启程是纯静态的本地优先工具：没有注册登录，也没有后端服务器接收你的资料。下面按「存在哪 → 何时联网 → 怎么删除」逐项说明。</p>
+      </div>
+      <div class="help-grid mt12">
+        ${sec("file","数据存在哪",
+          `<p>岗位、简历、模拟面试记录、笔记、看板与设置都存放在当前浏览器为本站分配的 <b>localStorage</b> 中，按档案分别存放，服务器上没有副本。</p>
+           <p>因此换浏览器、换设备、清理站点数据或使用无痕窗口，都会看不到原有内容。</p>`)}
+        ${sec("alert","不会发生的事",
+          `<ul><li>不上传简历、岗位 JD、面试记录与笔记；</li>
+           <li>没有账号体系，不要求填写手机号、邮箱或身份信息；</li>
+           <li>不接入统计埋点、广告 SDK 或第三方 Cookie 追踪；</li>
+           <li>不会替你提交网申表单，也不会自动投递。</li></ul>`)}
+        ${sec("download","什么情况下会联网",
+          `<ul><li><b>岗位雷达</b>：点「抓取在线岗位」时，向 jsDelivr 上的公开校招公告 JSON 发起只读 GET，请求不携带你的个人资料。</li>
+           <li><b>AI 辅助（可选）</b>：只有你在设置里配置了接口地址与 Key，并主动点击生成时，才会把当次选中的文本发到你填写的那个接口。</li>
+           <li><b>打开外部链接</b>：点「原文」「一键投递」会跳转到公司或招聘网站，之后的数据处理适用对方的隐私政策。</li></ul>`)}
+        ${sec("check","API Key 怎么存",
+          `<p>建议在「设置 → API 配置」用口令加密保存：Key 以 AES-256-GCM 加密后写入本机，口令经 PBKDF2（SHA-256，15 万次）派生且不落盘。</p>
+           <p>刷新或关闭标签页后自动锁定，需要重新输入口令；锁定时应用不会回退到明文 Key。</p>`)}
+        ${sec("alert","备份与共用设备",
+          `<p>导出的 JSON 备份含手机号、邮箱与简历原文，属于个人信息。发给别人前请勾选「加密（AES-256）」；明文备份建议只留在自己的设备上。</p>
+           <p>多人共用一台电脑时，请为每个人建独立档案。档案只是数据分区，同一浏览器账户下仍可互相访问，不能替代操作系统账户隔离。</p>`)}
+        ${sec("trash","怎么彻底删除",
+          `<p>「设置 → 本机数据 → 清空」会移除本站写入的全部档案数据（有二次确认）。清空后浏览器里不再保留副本，也无法恢复。</p>
+           <p>已导出的备份文件在你自己选择的位置，需要你手动删除。</p>`)}
+      </div>
+      <div class="panel-lg mt18"><h3>${icon("alert",16)} 合规与边界说明</h3>
+        <div class="lead mt8">本应用按「本地处理、最小必要」的方式设计：默认不向任何服务器传输个人信息。若你主动配置第三方 AI 接口，请求由你发起并受该服务条款约束；涉及境外接口时，请自行确认是否符合所在单位与地区的管理要求。</div>
+        <div class="lead mt8">本页只说明本应用的数据处理方式，不构成法律意见，也不宣称通过任何合规认证。</div>
+      </div>`;
+  const back=$("#privacy-back"); if(back) back.onclick=()=>go("help");
 }
 function maybeOnboarding(){
   if(!(data.settings && data.settings.privacyAck)) return;

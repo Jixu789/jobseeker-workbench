@@ -68,6 +68,8 @@
   body {
     background: var(--page-bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5;
     -webkit-font-smoothing: antialiased; min-height: 100vh;
+    -webkit-text-size-adjust: 100%;   /* iOS 横屏时不擅自放大字号 */
+    overscroll-behavior-y: contain;   /* 关掉 iOS 下拉整页回弹刷新，避免误触重载丢未保存输入 */
   }
   body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
     background-image: var(--page-texture); background-size: cover; background-position: center; opacity:.5; }
@@ -234,6 +236,10 @@
     padding:9px 12px; background:var(--surface-card); color:var(--text); outline:none; transition: border-color .15s, box-shadow .15s; width:100%; }
   input:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-muted); }
   textarea { resize:vertical; min-height:80px; }
+  /* iOS Safari 在字号小于 16px 的输入框聚焦时会自动放大页面，视觉上像“卡住” */
+  @supports (-webkit-touch-callout: none) {
+    input, textarea, select { font-size:16px; }
+  }
   .search-box { position:relative; width: 240px; }
   .search-box svg { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--text-tertiary); pointer-events:none; }
   .search-box input { padding-left:34px; }
@@ -542,6 +548,8 @@
   .split.wide-left { grid-template-columns:1.35fr 1fr; }
   .pane { background:var(--surface-nested); border:1px solid var(--border); border-radius:var(--radius-tile); padding:14px 15px; min-width:0; }
   .pane h4 { font-size:13px; font-weight:800; margin-bottom:9px; display:flex; align-items:center; gap:7px; }
+  /* 通用滚动容器：match / tailor 报告用 <div class="scroll" style="max-height:520px">，缺 overflow 会让内容溢出并压住下方区块 */
+  .scroll { overflow:auto; }
   .pane .scroll { max-height:360px; overflow:auto; padding-right:4px; }
 
   /* 步骤条 */
@@ -604,8 +612,10 @@
   .radar-bar .search-box { width:210px; }
   .radar-bar select { width:auto; min-width:132px; font-family:var(--font); font-size:12.5px; padding:8px 10px;
     border:1px solid var(--border-input); border-radius:9px; background:var(--surface-card); color:var(--text); }
-  .radar-status { font-size:11.5px; line-height:1.6; color:var(--text-tertiary); margin:8px 0 9px; }
+  .radar-status { font-size:11.5px; line-height:1.6; color:var(--text-tertiary); margin:8px 0 9px;
+    display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
   .radar-status.err { color:var(--warning); }
+  .radar-retry { flex:0 0 auto; height:26px; padding:0 10px; font-size:11.5px; }
   .radar-list { max-height:430px; overflow:auto; display:flex; flex-direction:column; gap:8px; padding-right:2px; }
   .radar-item { display:flex; gap:12px; align-items:flex-start; padding:14px 16px 13px;
     border:1px solid var(--border); border-radius:14px; background:var(--surface-card); cursor:pointer;
@@ -957,6 +967,15 @@
   .cov-row:last-child { border-bottom:none; }
   .cov-row .cv { flex:1; min-width:0; }
   .dot-pass { width:9px; height:9px; border-radius:50%; flex:0 0 auto; }
+  /* 证据强度可视化：强/中/弱分布条 + 逐条证据徽标 */
+  .tl-st-bar { display:flex; height:8px; border-radius:8px; overflow:hidden; background:var(--surface-nested); }
+  .tl-seg { display:block; height:100%; min-width:0; }
+  .tl-seg.strong { background:var(--success); }
+  .tl-seg.medium { background:var(--warning); }
+  .tl-seg.weak { background:var(--border-input); }
+  .tl-ev { display:flex; align-items:flex-start; gap:8px; padding:3px 0; }
+  .tl-ev .badge { flex:0 0 auto; }
+  .tl-ev-tx { flex:1; min-width:0; word-break:break-word; }
 
   /* 文件导入 */
   .import-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px; }
@@ -991,8 +1010,8 @@
   /* ---------- 移动端（手机 / 微信内置浏览器） ---------- */
   @media (max-width: 900px) {
     body { min-width:0; }
-    .mtopbar { display:flex; position:fixed; top:0; left:0; right:0; height:52px; z-index:40; align-items:center; gap:8px;
-      padding:0 10px 0 6px; background:color-mix(in srgb, var(--surface-card) 94%, transparent);
+    .mtopbar { display:flex; position:fixed; top:0; left:0; right:0; height:calc(52px + env(safe-area-inset-top)); z-index:40; align-items:center; gap:8px;
+      padding:env(safe-area-inset-top) 10px 0 6px; background:color-mix(in srgb, var(--surface-card) 94%, transparent);
       backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }
     .mtopbar .mt-title { font-size:13.5px; font-weight:800; letter-spacing:-.01em; }
     .mtopbar .mt-tag { margin-left:auto; font-size:10.5px; color:var(--text-tertiary); border:1px solid var(--border-input);
@@ -1003,7 +1022,7 @@
     .scrim { display:block; position:fixed; inset:0; z-index:45; background:rgba(18,24,38,.45);
       opacity:0; pointer-events:none; transition:opacity .28s ease; }
     .scrim.on { opacity:1; pointer-events:auto; }
-    .main { margin-left:0; padding:64px 13px 40px; }
+    .main { margin-left:0; padding:calc(64px + env(safe-area-inset-top)) 13px 40px; }
     .main > #screen { max-width:none; }
     .g-4, .rings, .score-grid, .mod-summary, .kpi-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .g-3, .g-2, .g-main, .modcard-grid, .quick-grid, .pin-list, .job-list, .diff-row,
@@ -1036,7 +1055,7 @@
     .toast { left:12px; right:12px; width:auto; transform:none; text-align:center; }
   }
   @media (max-width: 420px) {
-    .main { padding:60px 10px 36px; }
+    .main { padding:calc(60px + env(safe-area-inset-top)) 10px 36px; }
     .modal { padding:18px 13px; }
   }
 
@@ -1170,6 +1189,30 @@
     .cal-cell .cal-ev.dl { background:var(--danger); }
     .cal-cell .cal-ev.nx { background:var(--module-2); }
     .cal-cell .cal-ev:not(.dl):not(.nx) { display:none; }
+  }
+
+  /* ---------- 平板（横屏 iPad / 小尺寸笔记本）：侧栏收窄，给正文留够宽 ----------
+     900px 以下已切抽屉；这一段只处理 901~1180 的「侧栏常驻 + 双栏」区间。 */
+  @media (min-width: 901px) and (max-width: 1180px) {
+    :root { --sidebar-w: 214px; }
+    .sidebar .brand { padding:20px 14px 14px; gap:10px; }
+    .sidebar .brand h1 { font-size:15px; }
+    .sidebar .brand p { font-size:10px; }
+    .sidebar .nav { padding:4px 8px 10px; }
+    .navi { padding:10px 11px; gap:10px; font-size:12.5px; }
+    .main { padding:22px 22px 44px; }
+  }
+
+  /* ---------- 触控设备：主要点击目标不小于 44px ----------
+     只在触屏（hover:none + pointer:coarse）生效，桌面鼠标布局不受影响；
+     min-* 会压过内联的 width/height，卡片里的 28px 图标按钮也能放大。 */
+  @media (hover: none) and (pointer: coarse) {
+    .iconbtn { min-width:44px; min-height:44px; }
+    .btn.sm { min-height:44px; }
+    .chip.click { min-height:44px; display:inline-flex; align-items:center; }
+    .navi { min-height:46px; }
+    .faq-q { min-height:44px; }
+    .radar-item .rc { min-width:44px; min-height:44px; display:flex; align-items:center; justify-content:center; margin:0; }
   }
 
   /* ============================================================

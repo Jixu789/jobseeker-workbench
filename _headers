@@ -1,0 +1,23 @@
+# Netlify 响应头规则（手动部署时 netlify.toml 不会随产物生效，故用 _headers 放在发布目录根）
+# CSP 说明：
+#   script-src 只允许本站脚本（页面无内联 script）；
+#   style-src 需 'unsafe-inline'，因为界面用 style 属性做动态布局；
+#   connect-src 放开 https:，用于岗位雷达的 jsDelivr 源与用户在设置里自填的 AI 接口；
+#   img-src 放开 https:/data:/blob:，用于头像与本地预览图。
+#   script-src 额外放行一个 sha256：Netlify 免费版强制注入的「Built with Netlify」徽标，
+#   其引导脚本写在 srcdoc iframe 里、会继承本页 CSP，不放行会在控制台留下一条报错且徽标不显示。
+#   该哈希只对应这段固定引导脚本，随 Netlify 更新可能失效，失效后仅徽标不显示，不影响本站功能。
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Service Worker 与入口页不缓存，避免更新后仍跑旧版本
+/sw.js
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache

@@ -1,0 +1,6 @@
+[build]
+  publish = "."
+
+# 安全响应头统一写在发布目录的 _headers 里（见 qicheng/_headers）。
+# 说明：本站用手动 `netlify deploy --dir` 部署，netlify.toml 不会随产物上传，
+# 因此 [headers] 放在这里不生效，避免两处配置不一致而误导维护者。

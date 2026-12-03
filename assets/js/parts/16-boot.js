@@ -12,6 +12,11 @@ function ensureShape(){
   data.tailor = data.tailor || {};   /* 每个岗位独立的定制会话：版本、决策、补充信息 */
   data.trash = data.trash || [];
   trashClean();   /* 启动时清掉超过 30 天的回收站条目 */
+  /* JD 解析规则升级：旧岗位按新规则重算一次；手工改过要求的岗位保留原样 */
+  data.jobs.forEach(j=>{
+    if(!j) return;
+    if(j.jd && (!j.parsed || (j.parsed.v!==JD_PARSE_V && !j.parsed.manual))) j.parsed=parseJD(j.jd);
+  });
   /* 只有「从没建过」时才补示例；用户把最后一条删进回收站时不再自动冒出来 */
   if(!data.jobs.length && !data.trash.some(t=>t.key==="jobs")){
     const j = demoJob(); j.demo = true; j.parsed = parseJD(j.jd); data.jobs.push(j);
@@ -35,6 +40,8 @@ maybePrivacyIntro();
 maybeOnboarding();
 wechatTip();
 maybeHealthTip();
+/* 申请持久化存储：降低 iOS / 浏览器在空间紧张时清掉本地数据的概率 */
+requestPersistentStorage();
 /* 键盘用户跳过侧栏：Tab 第一下出现「跳到主内容」 */
 const skipBtn=$("#skip-link");
 if(skipBtn) skipBtn.onclick=()=>{

@@ -416,6 +416,17 @@ function healthReport(){
     rows.push({ level:"ok", title:`本机占用 ${fmtSize(bytes)}（约 ${pct}%）`, desc:"离浏览器给的上限还很远。" });
   }
 
+  /* 写入失败与持久化：localStorage 是唯一存储，必须让用户看得见风险 */
+  if(storageState.failed){
+    rows.push({ level:"warn", title:"上次保存失败", act:"export", actText:"导出备份",
+      desc:`${storageState.lastError}。先导出一份备份，再删掉不再看的岗位或清空回收站腾空间。` });
+  } else if(storageState.persisted === false){
+    rows.push({ level:"info", title:"存储未持久化", act:"persist", actText:"申请持久化",
+      desc:"浏览器在空间紧张时可以回收本地数据；iPhone 上长期不打开也可能被清空。申请后系统会尽量保留。" });
+  } else if(storageState.persisted === true){
+    rows.push({ level:"ok", title:"存储已持久化", desc:"浏览器不会主动清理这些数据；清缓存、换设备仍会丢，备份照旧。" });
+  }
+
   if(trash.length){
     const soon = trash.filter(t => trashDaysLeft(t) <= 3).length;
     rows.push({ level: soon ? "warn" : "info", act:"trash", actText:"查看回收站",
@@ -748,6 +759,16 @@ function wireSettings(){
   $("#screen").querySelectorAll(".js-health").forEach(b=>b.onclick=()=>{
     const a = b.dataset.act;
     if(a === "export"){ const x = $("#set-export"); if(x) x.click(); return; }
+    if(a === "persist"){
+      requestPersistentStorage(true).then(ok=>{
+        renderSettings();
+        toast(ok
+          ? "已申请持久化存储，浏览器会尽量保留这份数据"
+          : "浏览器没有授予持久化；把它加到主屏幕更容易通过，备份仍要定期做",
+          { action:"去备份", onAction:()=>{ const x = $("#set-export"); if(x) x.click(); } });
+      });
+      return;
+    }
     if(a === "keysec"){
       const t = $("#set-keysec");
       if(t){ t.scrollIntoView({ behavior:"smooth", block:"center" });

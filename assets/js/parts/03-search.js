@@ -271,38 +271,102 @@ function demoJob(){
 }
 
 /* ---------- JD 结构化解析 ---------- */
+const JD_PARSE_V=2;   // 解析版本：升级后会按新规则重算旧岗位（手改过的岗位除外）
+const JD_HEAD=[
+  {key:"duty", re:/(岗位职责|工作职责|职位描述|工作内容|你将负责|职责描述|主要职责|你将要做|你将会做)/},
+  {key:"nice", re:/(加分项|加分点|优先条件|bonus|nice\s*to\s*have)/i},
+  {key:"req",  re:/(任职要求|岗位要求|任职资格|我们期待|你需要|职位要求|能力要求|任职条件|岗位需求|我们希望你)/},
+  {key:"other",re:/(公司介绍|团队介绍|关于我们|公司简介|福利|薪酬|薪资|工作地点|汇报对象|团队氛围)/}
+];
+const JD_POINT=/(熟悉|精通|掌握|熟练|具备|了解|会使用|能独立|年以上|年经验|经验|学历|本科|硕士|博士|大专|专科|研究生|学士|专业|证书|资格|优先|加分|更佳)/;
+const JD_DEGREE=/(博士|硕士|研究生|本科|学士|大专|专科|学历)/;
+const JD_MAJOR=/专业/;
+const JD_YEARS=/(\d{1,2}\s*年|年以上|年经验|经验)/;
+const JD_CERT=/(证书|资格证|执业)/;
+const JD_NICE=/(优先|加分|更佳|bonus)/i;
+const JD_BENEFIT=/(五险一金|六险一金|年终奖|年假|带薪|弹性|餐补|房补|交通补|团建|团队建设|期权|股票|体检|下午茶|双休|薪资|面议|福利|奖金|办公环境|晋升空间)/;
+const JD_ACTION=/^(负责|参与|主导|推动|协助|牵头|配合|支持)/;
+/* 清理行首编号、行尾标点 */
+function jdText(s){
+  return String(s||"").replace(/^[\d一二三四五六七八九十]+[.、)．]\s*/,"")
+    .replace(/^[-•·*]\s*/,"").replace(/[。；;，,、\s]+$/,"").trim();
+}
+/* 一行多要点：只在逗号两侧属于不同类型（学历/专业/年限/证书/技能）时断开，
+   避免把「精通 SQL，熟悉 Hive」这种同类技能拆得过碎 */
+function jdClauseType(t){
+  if(JD_DEGREE.test(t)) return "degree";
+  if(JD_MAJOR.test(t)) return "major";
+  if(JD_YEARS.test(t)) return "years";
+  if(JD_CERT.test(t)) return "cert";
+  return jdSkills(t).length?"skill":"";
+}
+function jdClauses(line){
+  const out=[];
+  String(line||"").split(/[；;。]/).forEach(seg=>{
+    let buf="";
+    seg.split(/[，,]/).forEach(p=>{
+      const part=p.trim(); if(!part) return;
+      if(!buf){ buf=part; return; }
+      const a=jdClauseType(buf), b=jdClauseType(part);
+      if(JD_POINT.test(buf)&&a&&b&&a!==b){ out.push(buf); buf=part; }
+      else buf+=`，${part}`;
+    });
+    if(buf) out.push(buf);
+  });
+  return out.map(jdText).filter(t=>t.length>=4&&t.length<=100);
+}
+/* 「建模」在 JD 里常指业务建模，不足以证明算法能力：同句没有算法词就不计「机器学习」 */
+function jdSkills(text){
+  const out=extractSkills(text);
+  if(out.includes("机器学习")&&!/(机器学习|算法模型|xgboost|lightgbm|模型训练|预测模型|lstm|神经网络|推荐算法)/i.test(String(text||"")))
+    return out.filter(s=>s!=="机器学习");
+  return out;
+}
 function parseJD(jd){
   const text=String(jd||"").replace(/\r/g,"");
   const lines=text.split("\n").map(s=>s.trim()).filter(Boolean);
-  const HEAD=[
-    {key:"duty",re:/(岗位职责|工作职责|职位描述|工作内容|你将负责|职责描述|主要职责|你将要做)/},
-    {key:"nice",re:/(加分项|加分|优先条件|bonus)/},
-    {key:"req",re:/(任职要求|岗位要求|任职资格|我们期待|你需要|职位要求|能力要求|任职条件)/},
-    {key:"other",re:/(公司介绍|团队介绍|关于我们|福利|薪酬|工作地点|汇报对象)/}
-  ];
   const buckets={duty:[],req:[],nice:[],other:[]};
   let cur="other";
   lines.forEach(raw=>{
-    const line=raw.replace(/^[\d一二三四五六七八九十]+[.、)．]\s*/,"").replace(/^[-•·*]\s*/,"").trim();
+    let line=jdText(raw);
     if(!line) return;
-    const h=HEAD.find(x=>x.re.test(line) && line.length<=22 && !/[。；;]$/.test(line));
-    if(h && /[:：]?$/.test(line)){ cur=h.key; return; }
-    if(line.length<=6 && /[:：]$/.test(line)) return;
+    const hp=line.match(/^(.{2,12}?)[：:]\s*(.+)$/);   // 标题与内容写在同一行
+    if(hp && JD_HEAD.some(x=>x.re.test(hp[1]))){
+      cur=JD_HEAD.find(x=>x.re.test(hp[1])).key;
+      line=jdText(hp[2]);
+    }else{
+      const h=JD_HEAD.find(x=>x.re.test(line));
+      if(h && line.length<=12 && !/[。；;，,]$/.test(line)){ cur=h.key; return; }
+    }
+    if(!line) return;
+    if(line.length<=6&&/[：:]$/.test(line)) return;
     buckets[cur].push(line);
   });
-  // 无小标题时的兜底：含“要求/熟悉/精通/掌握”的行归为要求
-  if(!buckets.req.length){
-    buckets.other.slice().forEach(l=>{ if(/(熟悉|精通|掌握|具备|年以上|学历|优先|负责)/.test(l)){
-      buckets.req.push(l); buckets.other=buckets.other.filter(x=>x!==l); } });
-  }
-  const dedupe=arr=>[...new Set(arr.map(s=>s.replace(/[。；;]\s*$/,"")))];
-  const must=dedupe(buckets.req).filter(t=>!/优先|加分|更佳|者优先/.test(t));
-  const nice=dedupe(buckets.req.concat(buckets.nice)).filter(t=>/优先|加分|更佳|者优先/.test(t));
-  const duties=dedupe(buckets.duty);
-  const years=(text.match(/(\d+)\s*年(?:以上|及以上|\+)?(?:的)?(?:相关工作)?经验/)||[])[1];
-  const degree=(text.match(/博士|硕士|本科|大专/)||[""])[0];
-  const skills=extractSkills(text);
-  return {duties,must,nice,skills,years:years?+years:null,degree,parsedAt:nowISO()};
+  // 兜底回捞：要求/职责写进了「公司简介」等段落时，按语义捞回来（福利薪资不捞）
+  const needReq=!buckets.req.length, needDuty=!buckets.duty.length;
+  const rest=[];
+  buckets.other.forEach(l=>{
+    if(needReq && JD_POINT.test(l) && !JD_BENEFIT.test(l)){ buckets.req.push(l); return; }
+    if(needDuty && JD_ACTION.test(l) && !JD_BENEFIT.test(l)){ buckets.duty.push(l); return; }
+    rest.push(l);
+  });
+  buckets.other=rest;
+
+  const uniq=arr=>[...new Set(arr.map(jdText).filter(Boolean))];
+  const reqClauses=uniq(buckets.req.flatMap(jdClauses));
+  const niceClauses=uniq(buckets.nice.flatMap(jdClauses));
+  const duties=uniq(buckets.duty);
+  const must=reqClauses.filter(t=>!JD_NICE.test(t));
+  const nice=uniq(niceClauses.concat(reqClauses.filter(t=>JD_NICE.test(t))));
+  // 职责里带技能词的句子单独抽出来，作为「职责线索」（只做证据提示，不参与打分）
+  const keyOf=t=>t.replace(/[，,、\s]/g,"");
+  const used=new Set(must.concat(nice).map(keyOf));   // 只排除已作为「要求」计分的句子
+  const dutyReqs=uniq(duties.flatMap(jdClauses)).filter(t=>jdSkills(t).length&&!used.has(keyOf(t)));
+
+  const years=(text.match(/(\d{1,2})\s*年(?:以上|及以上|\+)?[^。；;\n，,]{0,10}?经验/)||[])[1];
+  const degree=(must.join(" ")||text).match(/博士|硕士|研究生|本科|学士|大专|专科/)||[""];
+  return {v:JD_PARSE_V,duties,dutyReqs,must,nice,skills:jdSkills(text),
+    years:years?+years:null,degree:degree[0],parsedAt:nowISO()};
 }
 
 /* ---------- 文本相似（二元组覆盖） ---------- */
@@ -349,6 +413,14 @@ function itemHit(it, res, rtext, rgrams, skills){
     const need=+ym[1], y=resYears(res);
     return need? clamp(y/need,0,1) : 1;
   }
+  // 专业要求：命中返回 1，未命中返回 0.5（不落入 hardRows 封顶，避免整份简历被一条专业名拖死）
+  if(/专业/.test(t)&&!/(专业能力|专业技能|专业素养)/.test(t)){
+    const words=t.match(/(统计学|数学|计算机|软件工程|金融|经济|会计|市场营销|新闻|传播|心理学|电子信息|自动化|法学|管理科学)/g)||[];
+    if(words.length){
+      const eduAll=String(res.education||"")+" "+rtext;
+      return words.some(w=>eduAll.includes(w))?1:0.5;
+    }
+  }
   const sk=it.skills;
   if(sk.length){
     const sHit=sk.filter(s=>skills.has(s)).length/sk.length;
@@ -366,8 +438,8 @@ function runMatch(jobId, resumeId){
   const parsed=job.parsed||parseJD(job.jd);
   const rtext=resumeText(res), rgrams=bigrams(rtext), skills=skillSetOf(res);
   const rows=[];
-  (parsed.must||[]).forEach(t=>rows.push({text:t,weight:3,kind:"must",skills:extractSkills(t)}));
-  (parsed.nice||[]).forEach(t=>rows.push({text:t,weight:1,kind:"nice",skills:extractSkills(t)}));
+  (parsed.must||[]).forEach(t=>rows.push({text:t,weight:3,kind:"must",skills:jdSkills(t)}));
+  (parsed.nice||[]).forEach(t=>rows.push({text:t,weight:1,kind:"nice",skills:jdSkills(t)}));
   let total=0, got=0;
   rows.forEach(it=>{ const hit=itemHit(it,res,rtext,rgrams,skills); it.hit=hit; total+=it.weight; got+=it.weight*hit; });
   const coverage=total? got/total : 0;
@@ -393,7 +465,7 @@ function allBullets(res){
 /* ---------- ATS 体检 ---------- */
 function atsCheck(job,res,parsed){
   const rtext=resumeText(res), skills=skillSetOf(res), bullets=allBullets(res);
-  const mustSkills=[...new Set((parsed.must||[]).flatMap(extractSkills))];
+  const mustSkills=[...new Set((parsed.must||[]).flatMap(jdSkills))];
   const covered=mustSkills.filter(s=>skills.has(s));
   const coverPct=mustSkills.length? covered.length/mustSkills.length : 1;
   const withNum=bullets.filter(b=>/\d/.test(b)).length;
@@ -427,7 +499,7 @@ function atsCheck(job,res,parsed){
 /* ---------- 改写建议 ---------- */
 function buildSuggestions(match, job, res){
   const out=[];
-  const mustSkills=(match.parsed.must||[]).flatMap(extractSkills);
+  const mustSkills=(match.parsed.must||[]).flatMap(jdSkills);
   const top=[...new Set(mustSkills)].slice(0,3);
   const target=job.title;
   out.push({id:uid("sg"), kind:"summary", label:"个人定位句",
@@ -517,8 +589,8 @@ function applySuggestions(list){
 function rwReqSkills(m){
   const p=(m&&m.parsed)||{};
   return {
-    must:[...new Set((p.must||[]).flatMap(extractSkills))],
-    nice:[...new Set((p.nice||[]).flatMap(extractSkills))]
+    must:[...new Set((p.must||[]).flatMap(jdSkills))],
+    nice:[...new Set((p.nice||[]).flatMap(jdSkills))]
   };
 }
 function rwReorderSkills(res,m){

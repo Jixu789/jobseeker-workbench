@@ -156,10 +156,16 @@ function radarExists(it){
 }
 function radarStatusText(){
   if(RADAR.loading) return "正在从公开校招公告源抓取…（首次约 6 秒，之后走 CDN 缓存）";
-  if(RADAR.error && RADAR.online.length) return `刷新失败：${RADAR.error} · 仍显示上一次抓到的 ${RADAR.online.length} 条，可再点「抓取在线岗位」重试`;
-  if(RADAR.error) return `在线抓取失败：${RADAR.error} · 当前显示内置示例池，联网后点「抓取在线岗位」重试`;
+  if(RADAR.error && RADAR.online.length) return `刷新失败：${RADAR.error} · 仍显示上一次抓到的 ${RADAR.online.length} 条，可在右侧按钮再试一次`;
+  if(RADAR.error) return `在线抓取失败：${RADAR.error} · 当前显示内置示例池，联网后在右侧按钮再试一次`;
   if(RADAR.online.length) return `在线数据 ${RADAR.online.length} 条 · 公告更新于 ${radarDay(RADAR.lastAt)} · 企业类型按公司名估算 · 公告类原条目没有完整 JD，加入后建议打开原文补两栏`;
   return "当前为内置示例池（仅演示筛选）。点「抓取在线岗位」拉取公开校招公告；企业类型按公司名估算。";
+}
+/* 失败时在状态行内就地给「重试」，用户不必回头找工具栏上的抓取按钮 */
+function radarStatusHTML(){
+  return esc(radarStatusText()) + (RADAR.error
+    ? `<button class="btn line sm radar-retry" id="radar-retry" type="button">${icon("download",13)} 重试</button>`
+    : "");
 }
 function radarItemHTML(it){
   const exists=radarExists(it);
@@ -218,7 +224,7 @@ function radarPanelHTML(){
       <button class="btn line sm" id="radar-all">全选本页</button>
       <button class="btn sm" id="radar-import">${icon("plus",15,2.4)} 加入岗位库（${RADAR.selected.size}）</button>
     </div>
-    <div class="radar-status${RADAR.error?" err":""}" id="radar-status">${esc(radarStatusText())}</div>
+    <div class="radar-status${RADAR.error?" err":""}" id="radar-status" role="status" aria-live="polite">${radarStatusHTML()}</div>
     <div class="radar-list" id="radar-list">${radarListHTML(pool)}</div>`;
 }
 function radarRenderPanel(){
@@ -322,8 +328,12 @@ function radarWireItems(){
     el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); open(); } };
   });
 }
+function wireRadarRetry(){
+  const b=$("#radar-retry"); if(b) b.onclick=()=>radarFetch(false);
+}
 function wireRadar(){
   const root=$("#radar"); if(!root) return;
+  wireRadarRetry();
   root.querySelectorAll(".chip[data-dim]").forEach(el=>el.onclick=()=>{
     RADAR[el.dataset.dim]=el.dataset.v; radarRenderPanel();
   });
@@ -345,7 +355,7 @@ function radarRefresh(){
   const list=$("#radar-list"); if(list) list.innerHTML=radarListHTML(pool);
   const c=$("#radar-count"); if(c) c.textContent=`${pool.length} 条符合`;
   const st=$("#radar-status");
-  if(st){ st.textContent=radarStatusText(); st.classList.toggle("err", !!RADAR.error); }
+  if(st){ st.classList.toggle("err", !!RADAR.error); st.innerHTML=radarStatusHTML(); wireRadarRetry(); }
   radarCountUpdate(); radarWireItems();
 }
 async function radarFetch(auto){
@@ -374,7 +384,10 @@ async function radarFetch(auto){
     if(!auto) toast(`抓取到 ${items.length} 条校招岗位，按方向筛一筛`);
   }catch(e){
     RADAR.error=(e && e.name==="AbortError")?"请求超时":((e && e.message)||"网络错误");
-    if(!auto) toast("在线抓取失败，已保留内置示例池");
+    /* 首屏自动抓取失败也要出声：否则用户只看到内置示例池，会误以为「没有岗位」 */
+    toast(auto
+      ? `在线岗位抓取失败（${RADAR.error}），当前为内置示例池，可点状态行右侧「重试」`
+      : "在线抓取失败，已保留内置示例池");
   }finally{
     RADAR.loading=false; radarRenderPanel();
   }
@@ -916,8 +929,9 @@ function openJobForm(job){
     const src=[jd,duty.join("\n"),must.join("\n")].filter(Boolean).join("\n");
     if(src.length<20){ toast("JD 太短了，复制完整一点更准"); return; }
     const parsed=parseJD(jd||src);
-    if(duty.length) parsed.duties=duty;
-    if(must.length) parsed.must=must;
+    /* 手填的职责/要求优先级高于自动解析；打上 manual 标记，后续解析规则升级时不被覆盖 */
+    if(duty.length){ parsed.duties=duty; parsed.manual=true; }
+    if(must.length){ parsed.must=must; parsed.manual=true; }
     const rec=job||{id:uid("j"),createdAt:nowISO()};
     const prevStatus=rec.status||"在投";
     Object.assign(rec,{title,company:val("#jf-company").trim()||"未填公司",location:val("#jf-loc").trim(),

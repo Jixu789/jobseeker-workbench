@@ -196,6 +196,38 @@ function initProfiles(){
 }
 initProfiles();
 
+/* ---------- 存储状态：持久化申请 + 写入失败可见 ----------
+   localStorage 是唯一的本地存储，写入失败（配额满、无痕、被禁用）必须让用户知道，
+   否则界面显示“已保存”而数据其实没落盘。iOS Safari 还会对长期不访问的站点
+   回收脚本可写存储，所以启动时申请一次持久化。 */
+const storageState = {
+  persisted: null,      /* true 已持久化 / false 未持久化 / null 未知 */
+  asked: false,
+  failed: false,
+  lastError: "",
+  warnedAt: 0,
+};
+async function requestPersistentStorage(force){
+  if(!(navigator.storage && navigator.storage.persist)){
+    storageState.persisted = false;
+    return false;
+  }
+  try{
+    storageState.persisted = await navigator.storage.persisted();
+    if(!storageState.persisted && (force || !storageState.asked)){
+      storageState.asked = true;
+      storageState.persisted = await navigator.storage.persist();
+    }
+  }catch(e){ storageState.persisted = false; }
+  return !!storageState.persisted;
+}
+function storageStateText(){
+  if(storageState.failed) return storageState.lastError || "上次保存失败";
+  if(storageState.persisted === true) return "已持久化";
+  if(storageState.persisted === false) return "未持久化";
+  return "检测中";
+}
+
 const store = {
   load(){
     const raw = localStorage.getItem(storeKey());
@@ -206,7 +238,40 @@ const store = {
     CONFIG.modules.forEach(m=>d[m.key]=structuredClone(m.seed||[]));
     return d;
   },
-  save(){ localStorage.setItem(storeKey(), JSON.stringify(data)); },
+  save(){
+    let raw;
+    try{ raw = JSON.stringify(data); }
+    catch(e){
+      storageState.failed = true;
+      storageState.lastError = "数据无法序列化";
+      console.error("[启程] 保存失败：", e);
+      return false;
+    }
+    try{
+      localStorage.setItem(storeKey(), raw);
+      if(storageState.failed){ storageState.failed = false; storageState.lastError = ""; }
+      return true;
+    }catch(err){
+      const name = (err && err.name) || "";
+      const quota = name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" || (err && err.code === 22);
+      storageState.failed = true;
+      storageState.lastError = quota
+        ? "本机存储已满，这次改动没有存进去"
+        : "浏览器拒绝写入，这次改动没有存进去";
+      console.error("[启程] 保存失败：", err);
+      /* 连续写入失败时最多每 20 秒提示一次，避免弹窗轰炸 */
+      if(Date.now() - storageState.warnedAt > 20000){
+        storageState.warnedAt = Date.now();
+        if(typeof toast === "function"){
+          toast(storageState.lastError, {
+            action: quota ? "去导出" : "看设置",
+            onAction: ()=>{ location.hash = "#/settings"; },
+          });
+        }
+      }
+      return false;
+    }
+  },
 };
 let data = store.load();
 let view = "home";
@@ -952,7 +1017,7 @@ function confirmDelete(key,id){
 
 /* ---------- router（Hash 深链：#/home … #/jobs/<id>） ---------- */
 function dateStr(){ const n=new Date(); const wd="日一二三四五六"[n.getDay()]; return `${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日 周${wd}`; }
-const ROUTES = ["home","flow","jobs","board","calendar","resume","match","interview","reverse","week","todo","note","help","settings","insight"];
+const ROUTES = ["home","flow","jobs","board","calendar","resume","match","interview","reverse","week","todo","note","help","privacy","settings","insight"];
 function parseHash(){
   const h = String(location.hash||"").replace(/^#\/?/,"");
   const parts = h.split("?")[0].split("/").filter(Boolean);
@@ -1039,6 +1104,7 @@ function render(){
   else if(view==="interview") renderInterview();
   else if(view==="reverse") renderReverse();
   else if(view==="help") renderHelp();
+  else if(view==="privacy") renderPrivacy();
   else if(view==="settings") renderSettings();
   else if(view==="insight") renderInsight();
   else renderModule(view);

@@ -1,0 +1,10 @@
+# 构建产物
+/build
+/app/build
+.cxx/
+*.iml
+.gradle/
+
+# 签名材料：只留本机，绝不入库
+/keystore/
+local.properties

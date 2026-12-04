@@ -1,0 +1,12 @@
+# Android 构建产物与本地配置（不入库）
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+android/keystore/
+*.iml
+.idea/
+
+# 系统与工具
+.DS_Store
+Thumbs.db

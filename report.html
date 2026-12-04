@@ -736,12 +736,63 @@ flowchart LR
   </div>
 </section>
 
+<section>
+  <h2>十四、Android 应用：在线壳与双线路</h2>
+  <p class="lead">站点是纯静态的，做成 App 没有重写界面——用系统 WebView 装一个受控的壳，补上浏览器本来有、WebView 默认没有的能力，再配一条备用域名。壳只做「加载、放行、兜底」，业务逻辑仍全部在站点里。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:16%">项目</th><th style="width:34%">取值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><strong>包名 / 版本</strong></td><td><span class="mono">com.jixu789.qicheng</span> · 2.7.2（272）</td><td>应用名「启程」；minSdk 24（Android 7.0）、targetSdk 35；安装包 31,908 B</td></tr>
+        <tr><td><strong>主线路</strong></td><td><span class="mono">jixu789.github.io/jobseeker-workbench/</span></td><td>与本站同一份文件；GitHub Pages 不注入任何脚本或徽标</td></tr>
+        <tr><td><strong>备用线路</strong></td><td><span class="mono">qicheng-workbench-afb.pages.dev</span></td><td>Cloudflare Pages，同一份文件（26 个 / 1,159,081 B）；主文档加载失败时自动切换，并提示一次「已切到备用线路」</td></tr>
+        <tr><td><strong>数据位置</strong></td><td>WebView 的 localStorage</td><td>仍然只在本机，且按域名隔离：主备两个域名各存一份，换线路不会把数据带过去</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>壳补的四件事</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:20%">能力</th><th style="width:36%">不补会怎样</th><th>做法</th></tr></thead>
+      <tbody>
+        <tr><td><strong>选择文件</strong></td><td>简历和 JD 的「上传 .docx / PDF / 截图」点了没反应</td><td><code>onShowFileChooser</code> 接系统文件选择器，回传 URIs</td></tr>
+        <tr><td><strong>导出备份</strong></td><td>站点用 Blob + <code>a[download]</code> 导出，WebView 不触发下载事件，JSON 悄悄丢</td><td>注入 shim 拦截 blob 链接的点击，转 base64 交给原生，写入系统「下载」目录（API 29+ 走 MediaStore）</td></tr>
+        <tr><td><strong>站外链接</strong></td><td>点「一键投递」会把企业官网塞进应用内，回不来也拿不到浏览器能力</td><td>只把两条自有线路留在 WebView，其余 http(s)、mailto、tel 交给系统应用</td></tr>
+        <tr><td><strong>返回键与断网</strong></td><td>按返回直接退出；断网只有一张系统错误页</td><td>有历史先回退，首页「再按一次退出」；主文档失败先切备用线路，两条都失败才显示内置错误页 + 重试</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>验证记录（另计 6 项，不计入上面 77 项站点用例）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:6%">#</th><th style="width:26%">验证项</th><th style="width:10%">结果</th><th>证据</th></tr></thead>
+      <tbody>
+        <tr><td>A1</td><td>正常启动</td><td><span class="tag ok">PASS</span></td><td>模拟器 API 36.1 安装启动后 <code>host=jixu789.github.io</code>、<code>path=/jobseeker-workbench/</code>，16 个脚本加载，<code>#nl-badge-frame</code> 不存在，localStorage 3 个键</td></tr>
+        <tr><td>A2</td><td>主线路故障自动切换</td><td><span class="tag ok">PASS</span></td><td>把主线路临时改成不可达域名单独构建测试包，实测自动落到 <code>qicheng-workbench-afb.pages.dev</code>：页面正常、无徽标、netlify 资源 0 条；测完改回并重新构建安装复核</td></tr>
+        <tr><td>A3</td><td>备用站与安全头</td><td><span class="tag ok">PASS</span></td><td>Cloudflare Pages 根路径 200、16 个脚本、<code>sw.js</code> 为 <code>qicheng-shell-v9</code>；<code>_headers</code> 生效（CSP、<code>X-Frame-Options: DENY</code>、HSTS、Permissions-Policy）；HTML 中 <code>netlify</code> 出现 0 次</td></tr>
+        <tr><td>A4</td><td>导出通道</td><td><span class="tag ok">PASS</span></td><td>调用 <code>QichengAndroid.saveBase64()</code> 后 <code>/sdcard/Download/qicheng-app-test.txt</code> 内容为 <code>bridge-ok</code>，验证后已删除测试文件</td></tr>
+        <tr><td>A5</td><td>返回键</td><td><span class="tag ok">PASS</span></td><td>页面间先回退（<code>#/jobs</code> → <code>#/home</code>）；首页再次按下提示「再按一次退出」</td></tr>
+        <tr><td>A6</td><td>断网兜底</td><td><span class="tag ok">PASS</span></td><td>无网络时显示内置「打不开启程」页与「重试」按钮，不出现白屏</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <b>两条线路都不是保证：</b>GitHub Pages 与 <code>pages.dev</code> 在部分网络下都可能不可达，双线路只是把命中率抬高。两条都失败时停在错误页，本地数据不受影响。<br>
+    <b>签名材料不入库：</b><code>keystore/qicheng.jks</code> 与 <code>keystore.properties</code> 只留在本机并已加入 <code>.gitignore</code>；丢失后无法覆盖安装升级，只能卸载重装。<br>
+    <b>未做的事：</b>未上架应用商店、未做应用内更新；换域名不会迁移旧数据，需要先用旧版导出备份再导入。
+  </div>
+</section>
+
 </main>
 
 <footer>
-  <b>启程 v2.7</b> · 多文件静态站点（16 个脚本分片 + PWA），数据只在本机浏览器。<br>
-  主站：<span class="mono">https://qicheng-workbench.netlify.app/</span> · 镜像：<span class="mono">https://jixu789.github.io/jobseeker-workbench/</span><br>
-  交付物：<span class="mono">index.html</span> + <span class="mono">assets/css/app.css</span> + <span class="mono">assets/js/parts/*.js</span> + <span class="mono">manifest.webmanifest</span> + <span class="mono">sw.js</span> + <span class="mono">_headers</span> · 本报告：<span class="mono">report.html</span>
+  <b>启程 v2.7</b> · 多文件静态站点（16 个脚本分片 + PWA）+ Android 在线壳 2.7.2，数据只在本机浏览器。<br>
+  主站：<span class="mono">https://qicheng-workbench.netlify.app/</span> · 镜像：<span class="mono">https://jixu789.github.io/jobseeker-workbench/</span> · 备用：<span class="mono">https://qicheng-workbench-afb.pages.dev/</span><br>
+  交付物：<span class="mono">index.html</span> + <span class="mono">assets/css/app.css</span> + <span class="mono">assets/js/parts/*.js</span> + <span class="mono">manifest.webmanifest</span> + <span class="mono">sw.js</span> + <span class="mono">_headers</span> + <span class="mono">android/</span> · 本报告：<span class="mono">report.html</span>
 </footer>
 
 </article>

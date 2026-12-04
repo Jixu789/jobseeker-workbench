@@ -1,0 +1,54 @@
+import java.util.Properties
+
+plugins {
+    id 'com.android.application'
+}
+
+// 签名信息放在本地 keystore/keystore.properties，不入库；缺失时退回 debug 签名，保证仍能构建
+def ksPropsFile = rootProject.file("keystore/keystore.properties")
+def ksProps = new Properties()
+if (ksPropsFile.exists()) {
+    ksPropsFile.withInputStream { ksProps.load(it) }
+}
+
+android {
+    namespace 'com.jixu789.qicheng'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.jixu789.qicheng'
+        minSdk 24
+        targetSdk 35
+        versionCode 272
+        versionName '2.7.2'
+    }
+
+    signingConfigs {
+        release {
+            if (ksPropsFile.exists()) {
+                storeFile rootProject.file(ksProps['storeFile'])
+                storePassword ksProps['storePassword']
+                keyAlias ksProps['keyAlias']
+                keyPassword ksProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig ksPropsFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

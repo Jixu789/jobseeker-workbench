@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">启程</string>
+    <string name="error_title">打不开启程</string>
+    <string name="error_desc">请检查网络后重试。已存的岗位、简历与笔记还在本机，不会因为打不开而丢失。</string>
+    <string name="retry">重试</string>
+</resources>

@@ -1018,7 +1018,7 @@ function confirmDelete(key,id){
 
 /* ---------- router（Hash 深链：#/home … #/jobs/<id>） ---------- */
 function dateStr(){ const n=new Date(); const wd="日一二三四五六"[n.getDay()]; return `${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日 周${wd}`; }
-const ROUTES = ["home","flow","jobs","board","calendar","resume","kb","match","interview","reverse","week","todo","note","help","privacy","settings","insight"];
+const ROUTES = ["home","flow","jobs","board","calendar","resume","kb","match","interview","reverse","week","todo","note","help","privacy","settings","insight","account"];
 function parseHash(){
   const h = String(location.hash||"").replace(/^#\/?/,"");
   const parts = h.split("?")[0].split("/").filter(Boolean);
@@ -1108,6 +1108,7 @@ function render(){
   else if(view==="help") renderHelp();
   else if(view==="privacy") renderPrivacy();
   else if(view==="settings") renderSettings();
+  else if(view==="account") renderAccount();
   else if(view==="insight") renderInsight();
   else renderModule(view);
 }
@@ -1134,6 +1135,7 @@ const NAV_GROUPS = [
     {go:"note", icon:"pen", label:"复盘笔记"},
   ]},
   { sep:"偏好", items:[
+    {go:"account", icon:"user", label:"账号与安全"},
     {go:"help", icon:"book", label:"帮助中心"},
     {go:"settings", icon:"settings", label:"设置"},
   ]},

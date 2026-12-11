@@ -828,3 +828,457 @@ function wireSettings(){
     saveProfiles(list); render();
   };
 }
+
+/* ============================================================
+   本机账号 —— 邮箱 / 手机号 + 密码，把数据绑到一个账号上
+   ------------------------------------------------------------
+   没有服务器，所以这不是云端账号：口令经 PBKDF2-SHA256（15 万次）派生校验值，
+   只存校验值，密码本身不落盘、不上传；账号只负责「绑定档案 + 换人用时挡一下」。
+   数据仍是本机 localStorage，能打开开发者工具的人照样读得到 —— 这点在页面上写清楚。
+   ============================================================ */
+const ACCOUNT_KEY = "qicheng-accounts-v1";
+const ACCOUNT_ITER = 150000;
+const ACCOUNT_GUEST_FLAG = "qc-guest-open";
+const QC_BUILD = "2026-12-12";
+const QC_ISSUES = "https://github.com/Jixu789/jobseeker-workbench/issues/new";
+
+function accountStore(){
+  try{
+    const o = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
+    if(o && Array.isArray(o.list)) return { v:1, list:o.list, current:o.current||null, keep:o.keep!==false, consentAt:o.consentAt||null };
+  }catch(e){}
+  return { v:1, list:[], current:null, keep:true, consentAt:null };
+}
+function accountSave(st){
+  try{ localStorage.setItem(ACCOUNT_KEY, JSON.stringify(st)); return true; }
+  catch(e){ toast("本机存储写不进去，账号状态没有保存"); return false; }
+}
+function accountCurrent(){
+  const st = accountStore();
+  return st.list.find(a=>a.id===st.current) || null;
+}
+function acctTypeLabel(a){ return a && a.type==="phone" ? "手机号" : "邮箱"; }
+function accountMask(a){
+  if(!a) return "";
+  const v = String(a.account||"");
+  if(a.type==="phone") return v.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
+  const at = v.indexOf("@");
+  if(at < 0) return v;
+  const name = v.slice(0,at), host = v.slice(at);
+  const keep = name.length <= 3 ? name.slice(0,1) : name.slice(0,4);
+  return keep + "***" + host;
+}
+function acctValid(type, v){
+  if(type==="phone") return /^1[3-9]\d{9}$/.test(v);
+  return /^[\w.+-]+@[\w-]+\.[\w.-]{2,}$/.test(v);
+}
+/* 只派生校验值：不能反推密码，也不用于加密数据 */
+async function acctDerive(pw, saltB64, iter){
+  if(!(window.crypto && crypto.subtle)) throw new Error("当前环境不支持本地加密（需要 https 或 localhost）");
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), { name:"PBKDF2" }, false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name:"PBKDF2", salt:b64dec(saltB64), iterations:iter||ACCOUNT_ITER, hash:"SHA-256" }, km, 256);
+  return b64enc(new Uint8Array(bits));
+}
+function acctNewProfileId(){ return "p" + Date.now().toString(36); }
+
+/* ---------- 页面 ---------- */
+function acctFactsHTML(){
+  return `<ul class="acct-facts">
+    <li><b>不联网校验</b><span>密码经 PBKDF2-SHA256（15 万次）派生校验值后存本机，密码本身不落盘，也不会发到任何服务器。</span></li>
+    <li><b>不是云端账号</b><span>换设备、换浏览器都看不到这里的数据；真正的云端账号与同步需要后端，属于后续计划。</span></li>
+    <li><b>是门槛不是保险箱</b><span>账号挡住「顺手点开」，但挡不住能打开开发者工具的人：本机数据没有整库加密。</span></li>
+    <li><b>忘记密码找不回</b><span>没有找回通道；只能删掉账号重新绑定，档案里的数据不会跟着消失。</span></li>
+  </ul>`;
+}
+function acctFeedbackHTML(){
+  return `<div class="panel-lg acct-fb">
+    <h3>${icon("chat",16)} 反馈与联系</h3>
+    <div class="ph-sub">一个人维护的项目，没有客服团队；下面两个渠道都是真的，能收到。</div>
+    <div class="fb-row">
+      <div><b>提交问题 / 建议</b><span>公开仓库的 Issues：可以附截图，也能看到处理进度。</span></div>
+      <a class="btn line sm" href="${attr(QC_ISSUES)}" target="_blank" rel="noopener">去 GitHub 反馈</a>
+    </div>
+    <div class="fb-row">
+      <div><b>复制诊断信息</b><span>浏览器版本、占用空间、账号类型、各模块条数；粘贴到反馈里能省一轮来回。</span></div>
+      <button type="button" class="btn line sm" id="acct-diag">${icon("copy",14)} 复制诊断信息</button>
+    </div>
+    <div class="fb-row">
+      <div><b>没有邮件 / 微信客服</b><span>本项目不设运营邮箱，也不承诺响应时限；紧急问题请在 Issues 里写明复现步骤。</span></div>
+    </div>
+    <div class="tiny" style="margin-top:8px">诊断信息只包含本机统计，不含简历正文、岗位内容与 API Key。</div>
+  </div>`;
+}
+function acctGuestHTML(st){
+  return `<div class="acct-wrap">
+    <section class="acct-hero">
+      <h3>${icon("user",16)} 本机账号</h3>
+      <p class="acct-intro">把数据绑到一个邮箱或手机号上：换人用这台设备时能分开，打开时先确认是谁。</p>
+      ${acctFactsHTML()}
+      <button type="button" class="btn line sm" id="acct-read">先看安全与隐私说明</button>
+    </section>
+    <section class="panel-lg acct-card">
+      <div class="acct-tabs" role="tablist" aria-label="登录或注册">
+        <button type="button" class="acct-tab on" data-mode="login" role="tab" aria-selected="true">登录</button>
+        <button type="button" class="acct-tab" data-mode="reg" role="tab" aria-selected="false">注册</button>
+      </div>
+      <p class="acct-lead" id="acct-lead">欢迎回来，用注册时的邮箱或手机号登录</p>
+      <div class="field"><label>账号类型</label>
+        <div class="seg" id="acct-type">
+          <div class="opt on" data-type="email">邮箱</div>
+          <div class="opt" data-type="phone">手机号</div>
+        </div>
+      </div>
+      <div class="field"><label for="acct-id">邮箱</label>
+        <input id="acct-id" inputmode="email" autocomplete="username" placeholder="you@example.com" aria-label="邮箱或手机号"/></div>
+      <div class="field"><label for="acct-pw">密码</label>
+        <input id="acct-pw" type="password" autocomplete="current-password" placeholder="至少 8 位" aria-label="密码"/></div>
+      <div class="field" id="acct-pw2-wrap" style="display:none"><label for="acct-pw2">确认密码</label>
+        <input id="acct-pw2" type="password" autocomplete="new-password" aria-label="确认密码"/></div>
+      <div class="acct-row">
+        <label class="acct-check"><input type="checkbox" id="acct-remember" checked/> 记住登录状态</label>
+        <button type="button" class="acct-link" id="acct-forgot">忘记密码？</button>
+      </div>
+      <label class="acct-agree"><input type="checkbox" id="acct-agree"/>
+        我已阅读并同意
+        <button type="button" class="acct-link" id="acct-terms">《本机账号说明》</button>与
+        <button type="button" class="acct-link" id="acct-priv">《隐私说明》</button>
+        <span class="acct-req" aria-hidden="true">*</span></label>
+      <button type="button" class="btn acct-submit" id="acct-submit">登录</button>
+      <div class="acct-foot" id="acct-foot">还没有账号？<button type="button" class="acct-link" id="acct-switch">立即注册</button></div>
+      <div class="acct-note" id="acct-note">${st.list.length?`这台设备已注册 ${st.list.length} 个本机账号，登录后可切换档案。`:"注册只需要邮箱或手机号 + 一个不少于 8 位的密码，不发验证码、不填身份证。"}</div>
+    </section>
+  </div>`;
+}
+function acctSignedHTML(cur){
+  const p = profiles().find(x=>x.id===cur.profileId);
+  const st = accountStore();
+  return `<div class="acct-wrap">
+    <section class="panel-lg acct-signed">
+      <div class="acct-avatar" aria-hidden="true">${esc(String(cur.account||"启").slice(0,1).toUpperCase())}</div>
+      <div style="min-width:0">
+        <div class="acct-mail">${esc(accountMask(cur))}</div>
+        <div class="tiny">${esc(acctTypeLabel(cur))}账号 · 创建于 ${esc(String(cur.createdAt||"").slice(0,10))}${cur.lastLoginAt?` · 上次登录 ${esc(String(cur.lastLoginAt).replace("T"," ").slice(5,16))}`:""}</div>
+      </div>
+      <div class="acct-bind">绑定档案：<b>${esc(p?p.name:"未绑定")}</b>${p&&p.id===activePid()?' <span class="badge ok">当前</span>':""}</div>
+      <div class="acct-acts">
+        <button type="button" class="btn line sm" id="acct-chpw">修改密码</button>
+        <button type="button" class="btn line sm" id="acct-lock">退出登录</button>
+        <button type="button" class="btn ghost sm" id="acct-del">删除账号</button>
+      </div>
+      <div class="acct-note">退出登录后会回到登录页，可输入密码或用「游客继续」打开；档案数据不会被删除。想换人用这台设备，建议在设置里新建一个档案后注册新账号。</div>
+      <div class="tiny" style="margin-top:8px">已注册 ${st.list.length} 个账号${st.list.length>1?`：${st.list.map(a=>esc(accountMask(a))).join("、")}`:""}。</div>
+    </section>
+    <section class="acct-hero acct-hero-sm">
+      <h3>${icon("check",16)} 这个账号做了什么</h3>
+      ${acctFactsHTML()}
+      <button type="button" class="btn line sm" id="acct-read">再看一遍安全与隐私说明</button>
+    </section>
+  </div>`;
+}
+function renderAccount(){
+  const cur = accountCurrent();
+  $("#screen").innerHTML = headHTML("账号与安全","本机账号：邮箱或手机号 + 密码，用来区分档案、换人时挡一下",
+      `<span class="badge ${cur?"ok":""}">${cur?"已登录":"未登录"}</span>`)
+    + (cur ? acctSignedHTML(cur) : acctGuestHTML(accountStore()))
+    + acctFeedbackHTML();
+  wireAccount();
+}
+
+/* ---------- 交互 ---------- */
+function wireAccount(){
+  const diag = $("#acct-diag");
+  if(diag) diag.onclick = ()=>copyText(acctDiagnostics());
+  const read = $("#acct-read");
+  if(read) read.onclick = ()=>showAuthConsent(true);
+  const cur = accountCurrent();
+  if(cur){
+    const chpw = $("#acct-chpw"); if(chpw) chpw.onclick = acctChangePw;
+    const lock = $("#acct-lock"); if(lock) lock.onclick = acctLogout;
+    const del = $("#acct-del"); if(del) del.onclick = acctDelete;
+    return;
+  }
+  let mode = "login", type = "email";
+  const elId = $("#acct-id"), elPw = $("#acct-pw"), elPw2 = $("#acct-pw2");
+  const lead = $("#acct-lead"), submit = $("#acct-submit"), foot = $("#acct-foot"), note = $("#acct-note");
+  const typeLabel = ()=> type==="phone" ? "手机号" : "邮箱";
+  const syncUi = ()=>{
+    document.querySelectorAll("#acct-type .opt").forEach(o=>o.classList.toggle("on", o.dataset.type===type));
+    document.querySelectorAll(".acct-tab").forEach(b=>{
+      const on = b.dataset.mode===mode;
+      b.classList.toggle("on", on); b.setAttribute("aria-selected", on?"true":"false");
+    });
+    const l = elId.previousElementSibling;
+    if(l) l.textContent = typeLabel();
+    elId.placeholder = type==="phone" ? "13800000000" : "you@example.com";
+    elId.setAttribute("inputmode", type==="phone"?"tel":"email");
+    elPw.setAttribute("autocomplete", mode==="reg"?"new-password":"current-password");
+    const w = $("#acct-pw2-wrap"); if(w) w.style.display = mode==="reg" ? "" : "none";
+    lead.textContent = mode==="reg" ? "注册后，这台设备上的数据会归到这个账号下" : "欢迎回来，用注册时的邮箱或手机号登录";
+    submit.textContent = mode==="reg" ? "注册并登录" : "登录";
+    foot.innerHTML = mode==="reg"
+      ? `已经有账号？<button type="button" class="acct-link" id="acct-switch">去登录</button>`
+      : `还没有账号？<button type="button" class="acct-link" id="acct-switch">立即注册</button>`;
+    const sw = $("#acct-switch");
+    if(sw) sw.onclick = ()=>{ mode = mode==="reg" ? "login" : "reg"; syncUi(); };
+    if(note && mode==="reg") note.textContent = "不需要验证码：这是本机账号，不会给你发短信；密码不少于 8 位。";
+  };
+  document.querySelectorAll(".acct-tab").forEach(b=>b.onclick=()=>{ mode=b.dataset.mode; syncUi(); });
+  document.querySelectorAll("#acct-type .opt").forEach(o=>o.onclick=()=>{ type=o.dataset.type; syncUi(); });
+  const forgot = $("#acct-forgot");
+  if(forgot) forgot.onclick = acctForgot;
+  const terms = $("#acct-terms");
+  if(terms) terms.onclick = showAcctTerms;
+  const priv = $("#acct-priv");
+  if(priv) priv.onclick = ()=>showAuthConsent(true);
+  syncUi();
+  submit.onclick = async ()=>{
+    const v = elId.value.trim();
+    const pw = elPw.value;
+    if(!acctValid(type, v)){ toast(type==="phone"?"手机号格式不对（11 位，1 开头）":"邮箱格式不对"); elId.focus(); return; }
+    if(pw.length < 8){ toast("密码至少 8 位"); elPw.focus(); return; }
+    const agree = $("#acct-agree");
+    if(!agree || !agree.checked){ toast("先勾选同意《本机账号说明》与《隐私说明》"); return; }
+    const st = accountStore();
+    const remember = $("#acct-remember") ? $("#acct-remember").checked : true;
+    /* 第一次在这台设备上登录/注册：先过一遍安全与隐私说明，再继续 */
+    if(!st.consentAt){ showAuthConsent(false, ()=>submit.click()); return; }
+    const exists = st.list.find(a=>a.type===type && a.account===v);
+    if(mode==="login"){
+      if(!exists){ toast("这台设备上没有这个账号，先点「注册」"); return; }
+      submit.disabled = true; submit.textContent = "校验中…";
+      try{
+        const h = await acctDerive(pw, exists.salt, exists.iter);
+        if(h !== exists.hash){ toast("密码不对"); submit.disabled=false; syncUi(); elPw.select(); return; }
+        st.current = remember ? exists.id : null;
+        st.keep = remember;
+        exists.lastLoginAt = nowISO();
+        accountSave(st);
+        sessionStorage.setItem(ACCOUNT_GUEST_FLAG, "0");
+        sessionStorage.setItem("qc-session", "1");
+        setActivePid(exists.profileId || activePid());
+        location.reload();
+      }catch(e){
+        submit.disabled=false; syncUi();
+        toast("本机加密不可用：" + e.message);
+      }
+      return;
+    }
+    /* 注册 */
+    if(exists){ toast("这个账号已经注册过，直接登录即可"); return; }
+    if(elPw2 && elPw2.value !== pw){ toast("两次输入的密码不一致"); elPw2.focus(); return; }
+    submit.disabled = true; submit.textContent = "创建中…";
+    try{
+      const salt = b64enc(crypto.getRandomValues(new Uint8Array(16)));
+      const hash = await acctDerive(pw, salt, ACCOUNT_ITER);
+      /* 第一个账号沿用当前档案，避免已有的岗位/简历凭空消失；之后再注册各建一份 */
+      let pid = activePid(), pname = activeProfile().name;
+      if(st.list.length){
+        pid = acctNewProfileId();
+        pname = accountMask({ type, account:v });
+        const list = profiles(); list.push({ id:pid, name:pname }); saveProfiles(list);
+      }
+      const acc = { id:uid("acc"), type, account:v, salt, iter:ACCOUNT_ITER, hash,
+        profileId:pid, profileName:pname, createdAt:nowISO(), lastLoginAt:nowISO() };
+      st.list.push(acc);
+      st.current = remember ? acc.id : null;
+      st.keep = remember;
+      st.consentAt = st.consentAt || nowISO();
+      if(!accountSave(st)){ submit.disabled=false; syncUi(); return; }
+      sessionStorage.setItem("qc-session", "1");
+      setActivePid(pid);
+      location.reload();
+    }catch(e){
+      submit.disabled=false; syncUi();
+      toast("注册失败：" + (e.message||e));
+    }
+  };
+}
+
+/* ---------- 登录前：安全与隐私说明 ---------- */
+function showAuthConsent(force, next){
+  const st = accountStore();
+  const ov = openModal(`<h3>登录前的安全与隐私说明</h3>
+    <div class="sub">看完再决定用哪种方式继续；这些说明和代码行为一致，不写做不到的承诺</div>
+    <div class="priv-list">
+      <div class="priv-row"><b>1 数据存在哪</b><span>岗位、简历、知识库卡片、面试记录都写在你这台设备的浏览器里（localStorage）。没有账号服务器，也没有云端副本。</span></div>
+      <div class="priv-row"><b>2 什么时候联网</b><span>只有三件事会联网：抓公开校招岗位、打开职位 / 公司官网链接、你主动配了 API Key 后调用模型接口。其余都在本机完成。</span></div>
+      <div class="priv-row"><b>3 账号和密码怎么处理</b><span>密码用 PBKDF2-SHA256（15 万次）派生校验值，只存校验值；密码本身不落盘、不上传。忘记密码无法找回，只能删掉账号重新绑定。</span></div>
+      <div class="priv-row"><b>4 怎么彻底删除</b><span>「设置 → 本机数据 → 清空本机数据」，或删除浏览器的站点数据。删除后不可恢复，重要内容先导出备份。</span></div>
+    </div>
+    <div class="modal-actions"><div class="spacer"></div>
+      <button class="btn ghost" id="ac-close">先不用</button>
+      <button class="btn" id="ac-ok">我已了解，继续</button></div>`);
+  ov.querySelector("#ac-close").onclick = ()=>ov.remove();
+  ov.querySelector("#ac-ok").onclick = ()=>{
+    if(!st.consentAt){ st.consentAt = nowISO(); accountSave(st); }
+    ov.remove();
+    if(next) next();
+  };
+  if(force) ov.querySelector("#ac-close").textContent = "关闭";
+}
+function showAcctTerms(){
+  const ov = openModal(`<h3>本机账号说明</h3>
+    <div class="sub">这不是云端账号，请按「本机口令」理解它</div>
+    <div class="priv-list">
+      <div class="priv-row"><b>能做什么</b><span>把当前档案绑定到一个邮箱 / 手机号；同一台设备上区分多个人的档案；打开时先要求输入密码。</span></div>
+      <div class="priv-row"><b>不能做什么</b><span>不能跨设备同步，不能找回密码，不能防止能操作这台设备的人读取浏览器存储；不提供任何在线服务。</span></div>
+      <div class="priv-row"><b>我们会存什么</b><span>账号（邮箱/手机号）、密码的校验值、创建与最近登录时间、绑定哪个档案。仅有这些，没有验证码、没有实名信息。</span></div>
+      <div class="priv-row"><b>你可以随时</b><span>在「账号与安全」修改密码、退出登录、删除账号；删除账号不会删除档案数据。</span></div>
+    </div>
+    <div class="modal-actions"><div class="spacer"></div><button class="btn" id="at-ok">知道了</button></div>`);
+  ov.querySelector("#at-ok").onclick = ()=>ov.remove();
+}
+
+/* ---------- 忘记密码 / 改密码 / 退出 / 删除 ---------- */
+function acctForgot(){
+  const st = accountStore();
+  const has = st.list.length>0;
+  const ov = openModal(`<h3>忘记密码</h3>
+    <div class="sub">本机账号没有服务器，所以没有「发送重置邮件」这条路</div>
+    <div class="note-line">能做的只有两件事：<br>
+      1）删掉这个账号后重新注册，档案里的岗位 / 简历 / 知识库都还在；<br>
+      2）如果你只是想继续用，点「游客继续」打开当前档案，数据一样在。</div>
+    ${has?`<div class="field mt12"><label>要删除的账号</label><select id="af-acc">
+      ${st.list.map(a=>`<option value="${attr(a.id)}">${esc(accountMask(a))}（绑定 ${esc(a.profileName||"档案")}）</option>`).join("")}
+    </select></div>`:""}
+    <div class="modal-actions"><div class="spacer"></div>
+      <button class="btn ghost" id="af-cancel">取消</button>
+      ${has?`<button class="btn line" id="af-guest">游客继续</button>
+      <button class="btn" id="af-del">删除账号并重新注册</button>`:""}
+    </div>`);
+  ov.querySelector("#af-cancel").onclick = ()=>ov.remove();
+  const g = ov.querySelector("#af-guest");
+  if(g) g.onclick = ()=>{ sessionStorage.setItem(ACCOUNT_GUEST_FLAG,"1"); ov.remove(); if(!location.hash.startsWith("#/account")) go("account"); else renderAccount(); };
+  const d = ov.querySelector("#af-del");
+  if(d) d.onclick = ()=>{
+    const sel = ov.querySelector("#af-acc");
+    const id = sel ? sel.value : "";
+    if(!confirm("删除这个账号记录？档案数据不会删除，之后可以用同一邮箱/手机号重新注册。")) return;
+    const s2 = accountStore();
+    s2.list = s2.list.filter(a=>a.id!==id);
+    if(s2.current===id) s2.current = null;
+    accountSave(s2); ov.remove();
+    toast("账号已删除，档案数据保留");
+    if(view==="account") renderAccount(); else render();
+  };
+}
+function acctChangePw(){
+  const cur = accountCurrent(); if(!cur) return;
+  const ov = openModal(`<h3>修改密码</h3><div class="sub">${esc(accountMask(cur))} · 至少 8 位</div>
+    <div class="field"><label for="cp-old">当前密码</label><input id="cp-old" type="password" autocomplete="current-password"/></div>
+    <div class="field-row">
+      <div class="field"><label for="cp-new">新密码</label><input id="cp-new" type="password" autocomplete="new-password"/></div>
+      <div class="field"><label for="cp-new2">确认新密码</label><input id="cp-new2" type="password" autocomplete="new-password"/></div>
+    </div>
+    <div class="modal-actions"><div class="spacer"></div><button class="btn ghost" id="cp-cancel">取消</button>
+      <button class="btn" id="cp-save">保存</button></div>`);
+  ov.querySelector("#cp-cancel").onclick = ()=>ov.remove();
+  ov.querySelector("#cp-save").onclick = async ()=>{
+    const oldPw = ov.querySelector("#cp-old").value;
+    const a = ov.querySelector("#cp-new").value, b = ov.querySelector("#cp-new2").value;
+    if(a.length<8){ toast("新密码至少 8 位"); return; }
+    if(a!==b){ toast("两次输入的新密码不一致"); return; }
+    try{
+      const h = await acctDerive(oldPw, cur.salt, cur.iter);
+      if(h!==cur.hash){ toast("当前密码不对"); return; }
+      const salt = b64enc(crypto.getRandomValues(new Uint8Array(16)));
+      cur.salt = salt; cur.hash = await acctDerive(a, salt, ACCOUNT_ITER); cur.iter = ACCOUNT_ITER;
+      const st = accountStore(); const i = st.list.findIndex(x=>x.id===cur.id);
+      if(i>=0) st.list[i] = cur;
+      accountSave(st); ov.remove(); toast("密码已更新"); renderAccount();
+    }catch(e){ toast("本机加密不可用：" + e.message); }
+  };
+}
+function acctLogout(){
+  const st = accountStore();
+  if(!confirm("退出登录？下次打开需要输入密码，或用「游客继续」。档案数据不会被删除。")) return;
+  st.current = null;
+  accountSave(st);
+  sessionStorage.removeItem("qc-session");
+  sessionStorage.removeItem(ACCOUNT_GUEST_FLAG);
+  location.reload();
+}
+function acctDelete(){
+  const cur = accountCurrent(); if(!cur) return;
+  if(!confirm(`删除账号「${accountMask(cur)}」？\n档案「${cur.profileName||"当前档案"}」里的数据会保留，之后可以用同一邮箱/手机号重新注册。`)) return;
+  const st = accountStore();
+  st.list = st.list.filter(a=>a.id!==cur.id);
+  st.current = null;
+  accountSave(st);
+  toast("账号已删除，数据仍在「" + (cur.profileName||"当前档案") + "」里");
+  location.reload();
+}
+
+/* ---------- 诊断信息（反馈用） ---------- */
+function acctDiagnostics(){
+  const cur = accountCurrent();
+  const bytes = new Blob([JSON.stringify(data)]).size;
+  const pwa = pwaState();
+  const kb = (data.kb && data.kb.items || []).length;
+  return [
+    `启程 · 反馈诊断信息（build ${QC_BUILD}）`,
+    `页面：${location.origin}${location.pathname}`,
+    `路由：${location.hash || "#/home"}`,
+    `浏览器：${navigator.userAgent}`,
+    `语言 / 视口：${navigator.language} / ${innerWidth}×${innerHeight} / dpr ${Math.round((window.devicePixelRatio||1)*100)/100}`,
+    `账号：${cur ? acctTypeLabel(cur)+" "+accountMask(cur) : "未登录（游客）"}`,
+    `本机档案：${activeProfile().name}（${activePid()}）`,
+    `数据占用：${fmtSize(bytes)} · 持久化：${storageState.persisted===true?"已申请":"未知"}`,
+    `PWA：${pwa.installed?"已安装":"浏览器"} / SW ${pwa.sw?"已接管":"未接管"}`,
+    `内容：岗位 ${data.jobs.length} · 简历 ${data.resumes.length} · 知识卡 ${kb} · 面试 ${data.sessions.length} · 待办 ${data.todo.length}`,
+    "（以上不含简历正文、岗位内容与 API Key）",
+  ].join("\n");
+}
+
+/* ---------- 打开时的解锁层 ----------
+   只有「注册过账号且已退出」才出现；游客模式不拦。
+   返回 true 表示已显示解锁层（boot 里据此跳过隐私引导，避免两个弹层叠在一起）。 */
+function authGate(){
+  const st = accountStore();
+  if(!st.list.length || st.current) return false;
+  if(sessionStorage.getItem("qc-session")==="1") return false;
+  if(sessionStorage.getItem(ACCOUNT_GUEST_FLAG)==="1") return false;
+  const acc = st.list[st.list.length-1];
+  const ov = document.createElement("div");
+  ov.className = "overlay auth-gate";
+  ov.innerHTML = `<div class="auth-gate-card" role="dialog" aria-modal="true" aria-label="解锁本机账号">
+    <div class="ag-logo" aria-hidden="true">启</div>
+    <h3>${esc(accountMask(acc))}</h3>
+    <p class="tiny">这台设备上有本机账号，输入密码继续；也可以用游客身份打开，数据同样在本机。</p>
+    <div class="field"><label for="ag-pw">密码</label>
+      <input id="ag-pw" type="password" autocomplete="current-password" placeholder="输入密码"/></div>
+    <div class="ag-err tiny" id="ag-err" role="status" aria-live="polite"></div>
+    <button type="button" class="btn ag-btn" id="ag-ok">解锁</button>
+    <div class="ag-alt">
+      <button type="button" class="acct-link" id="ag-guest">游客继续</button>
+      <span aria-hidden="true">·</span>
+      <button type="button" class="acct-link" id="ag-more">忘记密码</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  const err = ov.querySelector("#ag-err");
+  const pw = ov.querySelector("#ag-pw");
+  setTimeout(()=>{ try{ pw.focus(); }catch(e){} }, 60);
+  const unlock = async ()=>{
+    const v = pw.value;
+    if(!v){ err.textContent = "先输入密码"; return; }
+    err.textContent = "校验中…";
+    try{
+      const h = await acctDerive(v, acc.salt, acc.iter);
+      if(h !== acc.hash){ err.textContent = "密码不对"; pw.select(); return; }
+      st.current = acc.id; acc.lastLoginAt = nowISO(); accountSave(st);
+      setActivePid(acc.profileId || activePid());
+      location.reload();
+    }catch(e){ err.textContent = "本机加密不可用：" + e.message; }
+  };
+  ov.querySelector("#ag-ok").onclick = unlock;
+  pw.addEventListener("keydown", e=>{ if(e.key==="Enter") unlock(); });
+  ov.querySelector("#ag-guest").onclick = ()=>{
+    sessionStorage.setItem(ACCOUNT_GUEST_FLAG,"1");
+    ov.remove();
+    maybePrivacyIntro();
+  };
+  ov.querySelector("#ag-more").onclick = ()=>{ ov.remove(); acctForgot(); };
+  return true;
+}

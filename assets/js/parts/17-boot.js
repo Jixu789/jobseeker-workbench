@@ -37,7 +37,8 @@ if(!/^#\//.test(location.hash||"")) history.replaceState(null,"",hrefOf("home"))
 buildNav();
 applyRoute();
 wireDrawer();
-maybePrivacyIntro();
+/* 注册过本机账号且已退出时，先显示解锁层；已显示就不再叠隐私引导 */
+if(!authGate()) maybePrivacyIntro();
 maybeOnboarding();
 wechatTip();
 maybeHealthTip();

@@ -682,7 +682,49 @@
     .rd-t { font-size:18px; }
     .rd-hi { font-size:13.5px; }
     .rd-facts { grid-template-columns:1fr; }
+    .co-dir > summary .tiny { display:none; }
+    .co-grid { max-height:300px; }
   }
+
+  /* 公司直达：公开校招官网汇总（可折叠） */
+  .co-dir { margin-bottom:14px; }
+  .co-dir > summary { display:flex; align-items:center; gap:9px; cursor:pointer; list-style:none;
+    font-size:15px; font-weight:800; color:var(--text); }
+  .co-dir > summary::-webkit-details-marker { display:none; }
+  .co-dir > summary .co-title { display:inline-flex; align-items:center; gap:8px; }
+  .co-dir > summary .co-title svg { color:var(--text-tertiary); }
+  .co-dir > summary .tiny { font-weight:500; color:var(--text-tertiary); }
+  .co-dir > summary::after { content:"展开"; margin-left:auto; font-size:11.5px; font-weight:600;
+    color:var(--accent); background:var(--surface-nested); border:1px solid var(--border);
+    border-radius:999px; padding:3px 10px; white-space:nowrap; }
+  .co-dir[open] > summary::after { content:"收起"; }
+  .co-dir[open] > summary { margin-bottom:10px; }
+  .co-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:9px;
+    margin-top:11px; max-height:352px; overflow:auto; padding-right:2px; }
+  .co-card { display:flex; align-items:center; gap:9px; padding:9px 11px; border:1px solid var(--border);
+    border-radius:12px; background:var(--surface-card); text-decoration:none; color:var(--text); min-width:0;
+    transition:border-color .15s, box-shadow .15s; }
+  .co-card:hover { border-color:var(--accent); box-shadow:0 4px 14px rgba(35,58,104,.08); }
+  .co-card:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .co-logo { width:26px; height:26px; border-radius:8px; flex:0 0 auto; display:grid; place-items:center;
+    background:linear-gradient(135deg,var(--accent),#5a76b8); color:#fff; font-size:12px; font-weight:800; }
+  .co-main { min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .co-main b { font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .co-main i { font-style:normal; font-size:10.5px; color:var(--text-tertiary); white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  .co-go { margin-left:auto; flex:0 0 auto; color:var(--text-tertiary); display:flex; }
+  .co-card:hover .co-go { color:var(--accent); }
+  .co-hit { display:inline-flex; align-items:center; gap:6px; margin-top:11px; font-size:11.5px;
+    color:var(--accent); background:none; border:0; padding:0; cursor:pointer; font-family:var(--font);
+    text-decoration:none; }
+  .co-hit:hover { text-decoration:underline; }
+  .job-card .jm-link { display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:var(--accent); }
+  .job-card .jm-link:hover { text-decoration:underline; }
+  .jd-facts { margin-bottom:2px; }
+  .jd-facts span { flex:0 0 76px; }
+  .jd-brief { margin-top:10px; padding-top:9px; border-top:1px dashed var(--border);
+    font-size:12.5px; line-height:1.8; color:var(--text-secondary); }
+  .jd-brief b { color:var(--text); font-weight:700; }
 
   /* 补 JD 向导 */
   .jw-url { font-size:11px; color:var(--text-tertiary); word-break:break-all; line-height:1.6; margin:-2px 0 10px; }
@@ -1189,6 +1231,13 @@
     .cal-cell .cal-ev.dl { background:var(--danger); }
     .cal-cell .cal-ev.nx { background:var(--module-2); }
     .cal-cell .cal-ev:not(.dl):not(.nx) { display:none; }
+    /* 雷达条目在窄屏：标题独占一行，避免被右侧截止标签挤成一字一行 */
+    .radar-item .rhead { flex-wrap:wrap; }
+    .radar-item .rt { flex:1 1 100%; }
+    .radar-item .rpay { font-size:13px; }
+    /* 公司类型有 18 类，窄屏改成一行横滑，别把面板撑成十几行 */
+    #co-filter { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; }
+    #co-filter .chip { flex:0 0 auto; }
   }
 
   /* ---------- 平板（横屏 iPad / 小尺寸笔记本）：侧栏收窄，给正文留够宽 ----------

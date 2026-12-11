@@ -153,6 +153,11 @@
   </div>
 </header>
 
+<div class="prompt" style="margin:1.1rem 0 0">
+  <b>v2.7.3 岗位库补充（2026-12-12）</b>
+  <small>岗位库新增「公司直达」：380 家公司的招聘官网来自公开汇总（Oh-My-Jobs-Master），去重后逐一探测，其中 302 家返回 2xx/3xx/4xx，其余 78 家为超时或被反爬拦截（标「未验证」，不代表失效）。岗位投递改为三级回退：投递页 → 公告原文 → 公司招聘官网，并新增「职位信息 / 岗位简介 / 要求简介」三块可核对字段。代码层面新增数据文件 <code>assets/data/companies.js</code>（29,776 B），<code>05-jobs.js</code> 增至 77,293 B；下方「分片体积 / 用例数」仍是 v2.7 审计快照，未随本次改动重算。</small>
+</div>
+
 <div class="metrics">
   <div class="metric"><b>14<em>个</em></b><span>侧栏入口 + 1 个全局搜索；路由共 16 条</span></div>
   <div class="metric"><b>16<em>个</em></b><span>按功能拆分的脚本分片，顺序加载（455,575 B）</span></div>

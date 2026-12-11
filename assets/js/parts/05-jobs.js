@@ -96,7 +96,8 @@ function radarJdOf(it){
     `${it.company}｜${it.title}｜${it.city}`,
     `招聘项目：${it.program||"—"}（${[it.cohort,it.batch].filter(Boolean).join(" ")||"批次未标注"}）`,
     `所属行业：${it.industry||"未标注"}`,
-    it.url?`公告原文：${it.url}`:"",
+    it.applyUrl?`投递入口：${it.applyUrl}`:"",
+    it.srcUrl?`公告原文：${it.srcUrl}`:"",
     "说明：条目来自公开校招公告，原公告没有逐条职位描述；投递前打开原文核对，并把正文补到岗位弹窗的「岗位职责 / 任职要求」两栏后再做匹配分析。",
   ].filter(Boolean).join("\n");
 }
@@ -122,12 +123,18 @@ function radarMapCampus(j){
     program:radarStr(j.program,40), industry:radarStr(j.industry,24), cohort, batch,
     tags:[radarStr(j.industry,24), radarStr(j.program,24)].filter(Boolean),
     desc:radarStr([
-      radarStr(j.program,40)||"招聘公告",
-      cities.slice(0,3).join("/")+(cities.length>3?` 等 ${cities.length} 城`:""),
+      radarStr(j.program,40)||"校园招聘",
+      cities.length?(cities.slice(0,3).join("/")+(cities.length>3?` 等 ${cities.length} 城`:"")):"城市未公布",
+      [cohort, batch].filter(Boolean).join(" "),
+      radarStr(j.industry,24),
     ].filter(Boolean).join(" · "),200),
     demo:false,
     source:radarStr(j.source,24)||RADAR_SRC.name,
-    url:radarStr(j.announcementUrl||j.applyUrl||j.sourceUrl,300),
+    /* 公开源里 applyUrl 才是「网申 / 投递页」，announcementUrl 多为公告正文页；
+       分开存，投递按钮才能直达投递界面，公告页单独留作「看原文」 */
+    applyUrl:radarStr(j.applyUrl,300),
+    srcUrl:radarStr(j.announcementUrl||j.sourceUrl,300),
+    url:radarStr(j.applyUrl||j.announcementUrl||j.sourceUrl,300),
     jd:"",
   };
   it.jd=radarJdOf(it);
@@ -191,7 +198,8 @@ function radarItemHTML(it){
     </div>
     <div class="ra">
       ${exists?'<span class="badge ok">已在库</span>':`<button class="btn line sm" data-radar-add="${it.rid}">加入</button>`}
-      ${it.url?`<a class="radar-link" href="${attr(it.url)}" target="_blank" rel="noopener">原文</a>`:""}
+      ${it.applyUrl?`<a class="radar-link" href="${attr(it.applyUrl)}" target="_blank" rel="noopener">投递</a>`
+        : (it.url?`<a class="radar-link" href="${attr(it.url)}" target="_blank" rel="noopener">原文</a>`:"")}
       <span class="rd-hint">查看详情 →</span>
     </div>
   </div>`;
@@ -249,9 +257,11 @@ function openRadarDetail(rid){
     ["截止时间", it.deadline||"未公布"],
     ["发布时间", it.date||"—"],
     ["信息来源", it.source||"公开校招公告"],
+    ["投递入口", it.applyUrl?"已收录 · 可直达投递页":(it.srcUrl?"未收录 · 只能打开公告原文":"未收录")],
   ];
   const tags=(it.tags||[]).filter(Boolean);
   const coMeta=[it.org, it.industry||it.dir, it.kind].filter(Boolean);
+  const co=companySiteOf(it.company);
   const ov=openModal(`<div class="rd-head">
       <div style="min-width:0">
         <div class="rd-t">${esc(it.title)}${it.demo?' <span class="badge demo">示例</span>':""}</div>
@@ -262,7 +272,9 @@ function openRadarDetail(rid){
     <div class="rd-acts">
       ${job?`<button class="btn sm" id="rd-open-job">${icon("briefcase",14)} 查看已入库岗位</button>`
            :`<button class="btn sm" id="rd-add">${icon("plus",14,2.4)} 加入岗位库</button>`}
-      ${it.url?`<a class="btn line sm" href="${attr(it.url)}" target="_blank" rel="noopener">${icon("file",14)} 打开公告原文</a>`:""}
+      ${it.applyUrl?`<a class="btn line sm" href="${attr(it.applyUrl)}" target="_blank" rel="noopener">${icon("send",14)} 去投递</a>`:""}
+      ${it.srcUrl?`<a class="btn line sm" href="${attr(it.srcUrl)}" target="_blank" rel="noopener">${icon("file",14)} 公告原文</a>`:""}
+      ${co?`<a class="btn line sm" href="${attr(co.u)}" target="_blank" rel="noopener">${icon("building",14)} ${esc(radarStr(co.n,12))} 官网</a>`:""}
       <button class="btn ghost sm" id="rd-close">关闭</button>
     </div>
     <div class="rd-meta">
@@ -290,6 +302,8 @@ function openRadarDetail(rid){
             <div><span>工作城市</span><b>${esc(it.city||"—")}</b></div>
             <div><span>岗位方向</span><b>${esc(it.dir||"—")}</b></div>
           </div>
+          ${co?`<a class="co-hit" href="${attr(co.u)}" target="_blank" rel="noopener">${icon("building",13)} ${esc(radarStr(co.n,14))} 招聘官网 →</a>`
+              :`<button class="co-hit" type="button" id="rd-cosearch">${icon("search",13)} 没收录官网，按公司名搜</button>`}
         </div>
         <div class="rd-card">
           <div class="rd-h">${icon("spark",14)} 关键词</div>
@@ -298,6 +312,8 @@ function openRadarDetail(rid){
       </div>
     </div>`, true);
   ov.querySelector("#rd-close").onclick=()=>ov.remove();
+  const coSearch=ov.querySelector("#rd-cosearch");
+  if(coSearch) coSearch.onclick=()=>window.open(siteSearchURL(it.company),"_blank","noopener,noreferrer");
   const add=ov.querySelector("#rd-add");
   if(add) add.onclick=()=>{
     const r=radarImport([it]);
@@ -403,7 +419,10 @@ function radarImport(items){
       title:it.title, company:it.company, location:it.city==="地点未公布"?"":it.city,
       salary:it.salary||"", channel:it.kind?`岗位雷达 · ${it.kind}`:`岗位雷达 · ${it.source||"公开源"}`,
       deadline:it.deadline||"", status:"在投", jd, parsed:parseJD(jd),
-      srcUrl:it.url||"", jdPending:!!it.kind, radarKind:it.kind||"" };
+      url:it.applyUrl||"", srcUrl:it.srcUrl||it.url||"",
+      brief:it.desc||"", industry:it.industry||"",
+      program:it.program||"", cohort:it.cohort||"", batch:it.batch||"",
+      jdPending:!!it.kind, radarKind:it.kind||"" };
     data.jobs.unshift(rec); add++; allIds.push(rec.id); if(it.kind) ids.push(rec.id);
     if(it.kind) notice++;
   });
@@ -436,7 +455,7 @@ function pendingJobs(){ return (data.jobs||[]).filter(jobNeedsJd); }
 function jobSrcUrl(j){
   if(j&&j.srcUrl) return j.srcUrl;
   const hit=(RADAR.online||[]).find(x=>j&&x.title===j.title&&x.company===j.company);
-  return hit?hit.url:"";
+  return hit?(hit.srcUrl||hit.url):"";
 }
 function htmlToText(html){
   return String(html||"")
@@ -654,6 +673,81 @@ function industryOf(j){
   for(const [name,re] of INDUSTRY_RULES) if(re.test(scope)) return name;
   return IND_OTHER;
 }
+/* ---------------- 公司直达 ----------------
+   公司清单来自公开汇总（assets/data/companies.js，380 家去重、含招聘官网地址）。
+   这里只做「按公司名把人送到官网投递页」：岗位、批次、流程都以对方站点为准，
+   抓不到或打不开时给「搜官网」兜底，不臆造岗位。 */
+const COD={ q:"", type:"all", open:false };
+function companyTypes(){
+  const cnt={}; companyAll().forEach(c=>{ cnt[c.t]=(cnt[c.t]||0)+1; });
+  return Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).map(t=>({t,n:cnt[t]}));
+}
+function companyFiltered(){
+  const q=COD.q.trim().toLowerCase();
+  return companyAll().filter(c=>{
+    if(COD.type!=="all" && c.t!==COD.type) return false;
+    if(!q) return true;
+    return String(c.n).toLowerCase().includes(q)||String(c.t).toLowerCase().includes(q);
+  });
+}
+function companyCardHTML(c){
+  return `<a class="co-card" href="${attr(c.u)}" target="_blank" rel="noopener noreferrer" title="${attr(c.n+" · "+c.t+(c.v?"":" · 本机未验证"))}">
+    <span class="co-logo">${esc(radarStr(c.n,1)||"公")}</span>
+    <span class="co-main"><b>${esc(c.n)}</b><i>${esc(c.t)}${c.v?"":" · 未验证"}</i></span>
+    <span class="co-go">${icon("send",13)}</span></a>`;
+}
+function companyGridHTML(){
+  const pool=companyFiltered();
+  if(!pool.length) return `<div class="radar-empty">没有匹配的公司。换个关键词，或点右侧「搜官网」直接用必应搜。</div>`;
+  const shown=pool.slice(0,60);
+  return shown.map(companyCardHTML).join("")
+    +(pool.length>shown.length?`<div class="tiny" style="grid-column:1/-1;padding:4px 2px">已显示前 ${shown.length} 家，共 ${pool.length} 家；用关键词或类型收窄。</div>`:"");
+}
+function companyPanelHTML(){
+  const all=companyAll();
+  if(!all.length) return "";
+  const types=companyTypes();
+  return `<details class="panel-lg co-dir" id="co-panel"${COD.open?" open":""}>
+    <summary>
+      <span class="co-title">${icon("building",16)} 公司直达</span>
+      <span class="badge">${all.length} 家招聘官网</span>
+      <span class="tiny">按公司名一键打开官网投递页</span>
+    </summary>
+    <div class="ph-sub">清单来自公开校招官网汇总（Oh-My-Jobs-Master，2026-12 抓取，去重 ${all.length} 家）。标「未验证」的是本机探测超时或被反爬拦截的站点，不代表链接失效，打不开就用右侧「搜官网」。官网里的岗位、批次与投递流程由对方站点决定，启程只负责把你送到投递入口。</div>
+    <div class="chips" id="co-filter">
+      <span class="chip click ${COD.type==="all"?"on":""}" data-co="all">全部 ${all.length}</span>
+      ${types.map(x=>`<span class="chip click ${COD.type===x.t?"on":""}" data-co="${attr(x.t)}">${esc(x.t)} ${x.n}</span>`).join("")}
+    </div>
+    <div class="radar-bar">
+      <div class="search-box">${icon("search",15,2.2)}<input id="co-q" aria-label="按公司名筛选公司直达" placeholder="公司名，如 腾讯 / 比亚迪 / 国家电网" value="${attr(COD.q)}"/></div>
+      <span class="spacer"></span>
+      <span class="tiny" id="co-count">${companyFiltered().length} 家符合</span>
+      <button class="btn line sm" id="co-search">${icon("search",15)} 搜官网</button>
+    </div>
+    <div class="co-grid" id="co-grid">${companyGridHTML()}</div>
+  </details>`;
+}
+function companyRefresh(){
+  const g=$("#co-grid"); if(g) g.innerHTML=companyGridHTML();
+  const c=$("#co-count"); if(c) c.textContent=`${companyFiltered().length} 家符合`;
+}
+function wireCompanyDir(){
+  const root=$("#co-panel"); if(!root) return;
+  root.ontoggle=()=>{ COD.open=root.open; };
+  root.querySelectorAll("#co-filter .chip").forEach(el=>el.onclick=()=>{
+    COD.type=el.dataset.co;
+    root.querySelectorAll("#co-filter .chip").forEach(x=>x.classList.toggle("on",x===el));
+    companyRefresh();
+  });
+  const q=$("#co-q");
+  if(q) q.oninput=()=>{ COD.q=q.value; companyRefresh(); };
+  const s=$("#co-search");
+  if(s) s.onclick=()=>{
+    const kw=(COD.q||"").trim();
+    if(!kw){ toast("先在搜索框输入公司名，再点搜官网"); if(q) q.focus(); return; }
+    window.open(siteSearchURL(kw),"_blank","noopener,noreferrer");
+  };
+}
 function renderJobs(){
   const all=data.jobs||[]; const q=searchQ.trim().toLowerCase();
   const kq=q? all.filter(j=>(j.title+j.company+(j.jd||"")).toLowerCase().includes(q)):all;
@@ -677,6 +771,7 @@ function renderJobs(){
         <span class="chip click ${indFilter==="all"?"on":""}" data-ind="all">全部行业 ${base.length}</span>
         ${indNames.map(n=>`<span class="chip click ${indFilter===n?"on":""}" data-ind="${attr(n)}">${esc(n)} ${indCounts[n]||0}</span>`).join("")}
       </div>`
+    + companyPanelHTML()
     + `<div class="panel-lg radar-panel" id="radar">${radarPanelHTML()}</div>`
     + (list.length? `<div class="job-list">${list.map(j=>jobCardHTML(j,res)).join("")}</div>`
       : emptyState("briefcase", indFilter!=="all" ? `「${indFilter}」下没有岗位` : (jobFilter==="applied"?"还没有投递记录":"没有符合条件的岗位"),
@@ -693,13 +788,15 @@ function jobCardHTML(j,res){
   const p=j.parsed||parseJD(j.jd||"");
   const pend=jobNeedsJd(j);
   const applied=isApplied(j);
+  const extra=jobLinksOf(j).slice(1).filter(l=>l.kind!=="JD 里的链接").slice(0,2);
   return `<div class="job-card" data-job="${j.id}">
     <div class="jh"><span class="logo">${icon("building",19)}</span>
       <div class="grow"><div class="jt">${esc(j.title)}</div><div class="jc">${esc(j.company)} · ${esc(j.location||"地点未填")}</div></div>
       ${j.id===data.activeJobId?'<span class="badge ok">当前</span>':""}
       ${pend?'<span class="badge warn">待补 JD</span>':""}
       ${applied?`<span class="badge ok">已投 ${esc(String(j.appliedAt||"").slice(5,10))}</span>`:""}</div>
-    <div class="jm"><span>${icon("wallet",13)} ${esc(j.salary||"面议")}</span><span>${icon("clock",13)} ${esc(j.channel||"渠道未填")}</span><span>${icon("grid",13)} ${esc(industryOf(j))}</span><span>${icon("alert",13)} ${p.must.length} 条硬性要求</span></div>
+    <div class="jm"><span>${icon("wallet",13)} ${esc(j.salary||"面议")}</span><span>${icon("clock",13)} ${esc(j.channel||"渠道未填")}</span><span>${icon("grid",13)} ${esc(industryOf(j))}</span><span>${icon("alert",13)} ${p.must.length} 条硬性要求</span>
+      ${extra.map(l=>`<span class="jm-link js-open" data-url="${attr(l.url)}" title="${attr(l.note||l.kind)}">${icon(l.kind.includes("官网")?"building":"file",13)} ${esc(l.kind)}</span>`).join("")}</div>
     <div class="jf"><span class="score" style="color:${m?(m.score>=75?'var(--success)':m.score>=60?'var(--warning)':'var(--danger)'):'var(--text-tertiary)'}">${m?m.score:"—"}<small>分</small></span>
       <span class="badge">${esc(j.status||"在投")}</span><div class="spacer" style="flex:1"></div>
       ${pend?`<span class="btn line sm js-jd-fill" data-id="${j.id}" style="height:26px;padding:0 9px">${icon("file",13)} 补 JD</span>`:""}
@@ -709,6 +806,7 @@ function jobCardHTML(j,res){
 }
 function wireJobs(){
   wireRadar();
+  wireCompanyDir();
   const s=$("#job-search");
   if(s) s.oninput=()=>{ searchQ=s.value; const pos=s.selectionStart; renderJobs(); const n=$("#job-search"); if(n){ n.focus(); n.setSelectionRange(pos,pos); } };
   const nb=$("#btn-job-new"); if(nb) nb.onclick=()=>openJobForm(null);
@@ -726,6 +824,10 @@ function wireJobs(){
   $("#screen").querySelectorAll(".js-apply").forEach(el=>el.onclick=e=>{
     e.stopPropagation(); oneClickApply(el.dataset.id);
   });
+  $("#screen").querySelectorAll(".js-open").forEach(el=>el.onclick=e=>{
+    e.stopPropagation(); e.preventDefault();
+    window.open(el.dataset.url,"_blank","noopener,noreferrer");
+  });
   $("#screen").querySelectorAll("#job-filter .chip").forEach(el=>el.onclick=()=>{
     jobFilter=el.dataset.jf; renderJobs();
   });
@@ -738,24 +840,97 @@ function wireJobs(){
 }
 /* ---------------- 一键投递 ----------------
    单文件网页无法代替你在官网上提交（跨域 + 需要登录），所以这里做的是：
-   1) 尽最大可能在本地找出「官网 / 公告原文」链接，一次点击直接打开；
-   2) 没有链接时给出填写链接、按公司+岗位搜索、复制投递素材三条出路；
+   1) 按「投递页 → 公告原文 → JD 内链接 → 公司招聘官网」的顺序找出最接近投递的那条链接，一次点击直接打开；
+   2) 一条都找不到时给出填写链接、按公司+岗位搜索、复制投递素材三条出路；
    3) 无论走哪条，都记一笔投递时间与入口，岗位库可按「已投递」筛。
 */
 const APPLY_URL_RE=/https?:\/\/[^\s"'<>()（）【】\]]+/i;
-function applyLinkOf(j){
-  const list=[["官网链接",j.url],["公告原文",j.srcUrl],["公告原文",j.applyUrl]];
-  for(const [kind,v] of list){
-    const s=String(v||"").trim();
-    if(/^https?:\/\//i.test(s)) return {url:s, kind};
+/* 公司招聘官网：按名称在公开汇总的公司库里找，找不到返回 null */
+const CO_MEMO=new Map();
+let CO_IDX=null;
+function companyAll(){ return Array.isArray(window.QICHENG_COMPANIES)?window.QICHENG_COMPANIES:[]; }
+function companyNorm(s){
+  let t=String(s||"").replace(/[（(][^）)]*[）)]/g,"").replace(/[\s·・,，。.、\-—_]/g,"").toLowerCase();
+  /* 「阿里巴巴（中国）有限公司」→「阿里巴巴」，后缀可能叠两层（集团 + 有限公司） */
+  for(let i=0;i<3;i++) t=t.replace(/(有限责任公司|股份有限公司|有限公司|集团|控股|股份|公司)$/,"");
+  return t;
+}
+function companyIndexOf(){
+  if(CO_IDX) return CO_IDX;
+  const exact=new Map(), loose=new Map();
+  companyAll().forEach(c=>{
+    if(!c||!c.n||!/^https?:\/\//i.test(String(c.u||""))) return;
+    const oldE=exact.get(c.n);
+    if(!oldE || (oldE.v===0&&c.v===1)) exact.set(c.n,c);
+    const k=companyNorm(c.n);
+    if(!k) return;
+    const oldL=loose.get(k);
+    if(!oldL || (oldL.v===0&&c.v===1)) loose.set(k,c);
+  });
+  CO_IDX={exact,loose};
+  return CO_IDX;
+}
+function companySiteOf(name){
+  const key=String(name||"").trim();
+  if(!key) return null;
+  if(CO_MEMO.has(key)) return CO_MEMO.get(key);
+  const {exact,loose}=companyIndexOf();
+  let hit=exact.get(key)||null;
+  if(hit) hit=Object.assign({hit:"同名"},hit);
+  const k=companyNorm(key);
+  if(!hit && k){
+    if(loose.has(k)) hit=Object.assign({hit:"同名归一化"},loose.get(k));
+    /* 公告常写全称（「中国建筑第八工程局」）或带城市前缀，做一次包含匹配：
+       公司名至少 3 个字才参与，避免「中国」「科技」这类泛词乱配 */
+    if(!hit){
+      const cands=[];
+      for(const [ck,c] of loose){
+        if(ck.length<3) continue;
+        if(k.includes(ck)||ck.includes(k)) cands.push({ck,c});
+      }
+      if(cands.length){
+        /* 同名多个入口时优先本机探测可达的，其次校招入口（校招场景用得上） */
+        const camp=c=>/校招|campus|校园/i.test(String(c.n||"")+String(c.u||""))?1:0;
+        cands.sort((a,b)=>(b.c.v||0)-(a.c.v||0)||camp(b.c)-camp(a.c)||b.ck.length-a.ck.length);
+        hit=Object.assign({hit:"包含匹配"},cands[0].c);
+      }
+    }
   }
+  const out=hit||null;
+  CO_MEMO.set(key,out);
+  return out;
+}
+/* 岗位可用的外链，按「离投递最近」排序后去重；按钮文案直接用 kind */
+function jobLinksOf(j){
+  const out=[], seen=new Set();
+  const push=(kind,url,note)=>{
+    const s=String(url||"").trim();
+    if(!/^https?:\/\//i.test(s)) return;
+    const k=s.replace(/\/+$/,"").toLowerCase();
+    if(seen.has(k)) return;
+    seen.add(k); out.push({kind,url:s,note:note||""});
+  };
+  /* 公众号推文不是网申页：同样算「公告原文」，避免把文章当投递页 */
+  const article=/mp\.weixin\.qq\.com|weixin\.qq\.com\/s\//i;
+  push(article.test(String(j.url||""))?"公告原文":"投递页",j.url,
+    article.test(String(j.url||""))?"岗位公告 / 推文，正文里通常有网申入口":"岗位对应的网申 / 投递页面");
+  push("公告原文",j.srcUrl,"招聘公告原文，通常带网申入口");
   const m=String((j&&j.jd)||"").match(APPLY_URL_RE);
-  if(m) return {url:m[0].replace(/[.,;，。；、]+$/,""), kind:"JD 里的链接"};
-  return null;
+  if(m) push("JD 里的链接",m[0].replace(/[.,;，。；、]+$/,""),"从 JD 正文里提取");
+  const co=companySiteOf(j&&j.company);
+  if(co) push(`${radarStr(co.n,14)} 招聘官网`,co.u,co.v?"公司招聘官网，岗位以官网为准":"公司招聘官网（本机未验证，可能被拦截）");
+  return out;
+}
+function applyLinkOf(j){
+  const links=jobLinksOf(j);
+  return links.length?links[0]:null;
 }
 function applySearchURL(j){
   const q=[j.company,j.title,"官网","招聘","投递"].filter(Boolean).join(" ");
   return "https://cn.bing.com/search?q="+encodeURIComponent(q);
+}
+function siteSearchURL(name){
+  return "https://cn.bing.com/search?q="+encodeURIComponent(`${name||"校招"} 校园招聘 官网 投递`);
 }
 function applyMaterial(j){
   const res=activeResume();
@@ -825,29 +1000,30 @@ function oneClickApply(id){
   const j=getJob(id); if(!j) return;
   const target=applyLinkOf(j);
   if(!target){ openApplyModal(j); return; }
-  if(target.kind==="公告原文" && !j.url){
-    // 公告页不一定有逐条岗位，先让用户确认再打开，避免以为已投递
+  if(target.kind==="公告原文"){
+    // 公告 / 推文不一定是逐条岗位页，先让用户确认再打开，避免以为已投递
     const ov=openModal(`<h3>打开公告原文投递</h3>
       <div class="sub">${esc(j.company)} · ${esc(j.title)}</div>
-      <div class="note-line">这条岗位来自公开校招公告，链接是<strong>公告页</strong>而不是岗位详情页。公告页里通常有网申入口或投递邮箱，打开后按页面指引投递。</div>
+      <div class="note-line">这条岗位没有收录直达投递页，链接是<strong>公告页</strong>。公告页里通常有网申入口或投递邮箱，打开后按页面指引投递。</div>
       <div class="pane" style="word-break:break-all;font-size:12px">${esc(target.url)}</div>
       <div class="field mt12"><label>如果已经拿到岗位详情页，可粘在这里（下次就能直达）</label>
-        <input id="ap-url2" value="${attr(j.url||"")}" placeholder="https://..."/></div>
+        <input id="ap-url2" value="" placeholder="https://..."/></div>
       <div class="modal-actions"><div class="spacer"></div><button class="btn ghost" id="ap2-cancel">取消</button>
         <button class="btn" id="ap2-open">${icon("send",15)} 打开并记为已投</button></div>`, true);
     ov.querySelector("#ap2-cancel").onclick=()=>ov.remove();
     ov.querySelector("#ap2-open").onclick=()=>{
       const v=ov.querySelector("#ap-url2").value.trim();
-      const url=/^https?:\/\//i.test(v)?v:target.url;
-      if(/^https?:\/\//i.test(v)) j.url=v;
+      const custom=/^https?:\/\//i.test(v);
+      const url=custom?v:target.url;
+      if(custom) j.url=v;
       window.open(url,"_blank","noopener,noreferrer");
-      markApplied(j, url, j.url?"官网":"公告原文");
+      markApplied(j, url, custom?"官网":"公告原文");
       ov.remove(); render();
       toast("已打开投递页，并按「已投递」记了一笔");
     };
     return;
   }
-  if(!confirm(`打开「${j.company}」官网投递页？\n${target.url}`)) return;
+  if(!confirm(`打开${target.kind}？\n${target.note?target.note+"\n":""}${target.url}`)) return;
   window.open(target.url,"_blank","noopener,noreferrer");
   markApplied(j, target.url, target.kind);
   render();
@@ -953,23 +1129,63 @@ function openJobForm(job){
     toast(`已解析 ${parsed.must.length} 条硬性要求 / ${parsed.nice.length} 条加分项`); render();
   };
 }
+/* 岗位简介 / 要求简介：只复述已录入的字段与解析结果，不臆造公司信息 */
+function jobBriefOf(j,p){
+  const parts=[];
+  if(j.brief) parts.push(String(j.brief).replace(/[。；;]$/,""));
+  const duties=(p.duties||[]).slice(0,2).map(t=>t.replace(/[。；;]$/,""));
+  if(duties.length) parts.push(`主要职责：${duties.join("；")}`);
+  const skills=(p.skills||[]).slice(0,5);
+  if(skills.length) parts.push(`关键词：${skills.join("、")}`);
+  if(parts.length) return parts.join("。")+"。";
+  /* 公告类岗位常常没有逐条职责：用已录入的字段拼一句可核对的简介，不编造内容 */
+  const seg=[`${j.company||"该公司"}招聘「${j.title||"岗位"}」`];
+  if(j.location) seg.push(`地点 ${j.location}`);
+  if(j.program) seg.push(`项目 ${j.program}`);
+  if(j.deadline) seg.push(`截止 ${j.deadline}`);
+  return `${seg.join("，")}。公告没有逐条职责，用「补 JD」把原文两栏补上后，这里会自动更新。`;
+}
+function jobMustBriefOf(p){
+  const must=p.must||[];
+  if(!must.length) return "JD 里没有解析到独立的「任职要求」段落；点「编辑」把要求逐条填进「任职要求」栏，匹配分析会更准。";
+  const head=must.slice(0,3).map(t=>t.replace(/[。；;]$/,""));
+  return `共 ${must.length} 条硬性要求，前三条：${head.join("；")}${must.length>3?"……":""}（逐条原文见下方）`;
+}
 function openJobDetail(id){
   const j=getJob(id); if(!j) return;
   const p=j.parsed||parseJD(j.jd||"");
-  const target=applyLinkOf(j), applied=isApplied(j), logs=(j.applyLog||[]).slice(0,4);
+  const links=jobLinksOf(j), target=links[0]||null;
+  const applied=isApplied(j), logs=(j.applyLog||[]).slice(0,4);
+  const facts=[
+    ["公司", j.company||"未填"],
+    ["城市", j.location||"未填"],
+    ["薪资", j.salary||"面议"],
+    ["渠道", j.channel||"未填"],
+    ["届别 / 批次", [j.cohort,j.batch].filter(Boolean).join(" ")||j.type||"未标注"],
+    ["截止时间", j.deadline||"未公布"],
+    ["行业", industryOf(j)],
+    ["投递入口", target?target.kind:"未收录"],
+  ];
   const ov=openModal(`<h3>${esc(j.title)}</h3><div class="sub">${esc(j.company)} · ${esc(j.location||"未填")} · ${esc(j.salary||"面议")} · ${esc(industryOf(j))}</div>
     <div class="field-row three mt12">
       <div class="pane"><h4>${icon("briefcase",14)} 硬性要求</h4><div class="tiny">${p.must.length} 条</div></div>
       <div class="pane"><h4>${icon("spark",14)} 加分项</h4><div class="tiny">${p.nice.length} 条</div></div>
       <div class="pane"><h4>${icon("activity",14)} 职责</h4><div class="tiny">${p.duties.length} 条</div></div>
     </div>
+    <div class="field"><label>职位信息</label>
+      <div class="pane" style="padding:12px 13px">
+        <div class="rd-facts jd-facts">${facts.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+        <div class="jd-brief"><b>岗位简介：</b>${esc(jobBriefOf(j,p))}</div>
+        <div class="jd-brief"><b>要求简介：</b>${esc(jobMustBriefOf(p))}</div>
+      </div></div>
     <div class="field"><label>投递</label>
       <div class="pane" style="padding:11px 12px">
         <div class="tiny" style="margin-bottom:9px">${target
-          ? `${esc(target.kind)} · <span style="word-break:break-all">${esc(target.url)}</span>`
+          ? `将打开：${esc(target.kind)} · <span style="word-break:break-all">${esc(target.url)}</span>`
           : "还没收录可直达的投递链接：可以现在填官网链接，或按「公司 + 岗位」去搜官网。"}</div>
         <div class="chips" style="margin:0">
           <span class="chip click" id="jd-apply">${icon("send",13)} ${applied?"再投一次":"一键投递"}</span>
+          ${links.slice(1,3).map(l=>`<span class="chip click js-open" data-url="${attr(l.url)}" title="${attr(l.note||l.kind)}">${icon(l.kind.includes("官网")?"building":"file",13)} ${esc(l.kind)}</span>`).join("")}
           <span class="chip click" id="jd-copy">${icon("copy",13)} 复制投递素材</span>
           ${target?"":`<span class="chip click" id="jd-find">${icon("search",13)} 搜官网</span>`}
         </div>
@@ -993,6 +1209,7 @@ function openJobDetail(id){
   ov.querySelector("#jd-edit").onclick=()=>{ ov.remove(); openJobForm(j); };
   ov.querySelector("#jd-apply").onclick=()=>{ ov.remove(); oneClickApply(j.id); };
   ov.querySelector("#jd-copy").onclick=()=>copyText(applyMaterial(j));
+  ov.querySelectorAll(".js-open").forEach(el=>el.onclick=()=>window.open(el.dataset.url,"_blank","noopener,noreferrer"));
   const findBtn=ov.querySelector("#jd-find");
   if(findBtn) findBtn.onclick=()=>window.open(applySearchURL(j),"_blank","noopener,noreferrer");
   ov.querySelector("#jd-set").onclick=()=>{ data.activeJobId=j.id; store.save(); ov.remove(); toast("已设为当前岗位"); render(); };

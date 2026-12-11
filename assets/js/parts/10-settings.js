@@ -43,6 +43,8 @@ function exportPayload(opts){
   });
   if(mods.indexOf("jobs") >= 0) clone.activeJobId = data.activeJobId || null;
   if(mods.indexOf("resumes") >= 0) clone.activeResumeId = data.activeResumeId || null;
+  /* 知识库是对象结构（档案 + 卡片），不进 BACKUP_MODULES；跟「简历」一起导出/导入 */
+  if(mods.indexOf("resumes") >= 0 && data.kb) clone.kb = JSON.parse(JSON.stringify(data.kb));
   /* 反问清单挂在面试模块里，一起带走才不会丢 */
   if(mods.indexOf("sessions") >= 0 && data.reverse) clone.reverse = JSON.parse(JSON.stringify(data.reverse));
   clone.meta = JSON.parse(JSON.stringify(data.meta || {}));
@@ -88,6 +90,8 @@ function importPayload(obj){
   const keepVault = (data.settings && data.settings.apiKeyVault) || null;
   const old = data;
   const next = migrateV1toV2(obj);
+  /* 备份文件里没有知识库（旧版本导出 / 只导了岗位）时保留本机内容，避免一次导入清空经历卡片 */
+  if(!obj.kb) next.kb = old.kb;
   /* 部分备份只替换它带的模块：选了「只导岗位」，就不该把本机简历清空；
      声明了某模块但文件里实际缺失时，也保留本机的内容 */
   if(partial){

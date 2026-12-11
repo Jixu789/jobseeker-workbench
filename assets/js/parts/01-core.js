@@ -55,6 +55,7 @@ const ICONS = {
   list:'<path d="M8.5 6h11"/><path d="M8.5 12h11"/><path d="M8.5 18h11"/><circle cx="4.5" cy="6" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="18" r=".9"/>',
   leaf:'<path d="M20 4C10 4 4 9 4 17c0 1 .1 2 .5 3 5.5-9 9-9.5 15.5-16z"/><path d="M4.5 20c3-6 7-9.5 13-11.5"/>',
   book:'<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19v4H7.5A2.5 2.5 0 0 1 5 19.5z"/>',
+  archive:'<rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/>',
   activity:'<path d="M3 12h4l2.5 6L14 5l2.5 7H21"/>',
   wallet:'<path d="M4 8a2 2 0 0 1 2-2h11a1.5 1.5 0 0 1 1.5 1.5V8"/><rect x="3.5" y="7.5" width="17" height="11.5" rx="2.5"/><circle cx="16.5" cy="13.2" r="1.3"/>',
   pen:'<path d="M4 20l1.2-4L16 5.2l2.8 2.8L8 19z"/><path d="M14.2 7l2.8 2.8"/>',
@@ -1017,7 +1018,7 @@ function confirmDelete(key,id){
 
 /* ---------- router（Hash 深链：#/home … #/jobs/<id>） ---------- */
 function dateStr(){ const n=new Date(); const wd="日一二三四五六"[n.getDay()]; return `${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日 周${wd}`; }
-const ROUTES = ["home","flow","jobs","board","calendar","resume","match","interview","reverse","week","todo","note","help","privacy","settings","insight"];
+const ROUTES = ["home","flow","jobs","board","calendar","resume","kb","match","interview","reverse","week","todo","note","help","privacy","settings","insight"];
 function parseHash(){
   const h = String(location.hash||"").replace(/^#\/?/,"");
   const parts = h.split("?")[0].split("/").filter(Boolean);
@@ -1100,6 +1101,7 @@ function render(){
   else if(view==="calendar") renderCalendar();
   else if(view==="week") renderWeek();
   else if(view==="resume") renderResumeLib();
+  else if(view==="kb") renderKb();
   else if(view==="match") renderMatch();
   else if(view==="interview") renderInterview();
   else if(view==="reverse") renderReverse();
@@ -1119,6 +1121,7 @@ const NAV_GROUPS = [
     {go:"board", icon:"grid", label:"投递看板"},
     {go:"calendar", icon:"calendar", label:"截止日历"},
     {go:"resume", icon:"file", label:"简历库"},
+    {go:"kb", icon:"archive", label:"知识库"},
     {go:"match", icon:"chart", label:"匹配分析"},
   ]},
   { sep:"面试演练", items:[

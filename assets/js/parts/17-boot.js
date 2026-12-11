@@ -10,6 +10,7 @@ function ensureShape(){
   data.settings = Object.assign({ engine:"local", baseUrl:"https://api.openai.com/v1", apiKey:"", model:"gpt-4o-mini" }, data.settings||{});
   data.reverse = Object.assign({ extra:[] }, data.reverse||{});
   data.tailor = data.tailor || {};   /* 每个岗位独立的定制会话：版本、决策、补充信息 */
+  if(typeof kbEnsure==="function") kbEnsure();   /* 个人知识库：档案 + 经历卡片 */
   data.trash = data.trash || [];
   trashClean();   /* 启动时清掉超过 30 天的回收站条目 */
   /* JD 解析规则升级：旧岗位按新规则重算一次；手工改过要求的岗位保留原样 */
